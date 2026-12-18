@@ -2,6 +2,7 @@ import fcntl
 import json
 import os
 import platform
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -60,9 +61,9 @@ def test_install_and_update_release_without_project_or_system_python(tmp_path, i
     prefix = Path(install_env["MNEMO_INSTALL_PREFIX"])
     root = prefix / "share/mnemo"
 
-    def run(*args, stdin=None):
+    def run(*args, stdin=None, env=install_env):
         return subprocess.check_output(
-            args, cwd=tmp_path, env=install_env, input=stdin, text=True, timeout=120
+            args, cwd=tmp_path, env=env, input=stdin, text=True, timeout=120
         ).strip()
 
     run("/bin/sh", stdin=INSTALLER.read_text())
@@ -92,7 +93,11 @@ def test_install_and_update_release_without_project_or_system_python(tmp_path, i
         run("mnemo", "update", "--clean")
         assert (root / "current").resolve() == active
         assert old.exists()
-    run("mnemo", "update", "--clean")
+    # The unzipped CI artifact installs offline, even from a different directory.
+    shutil.copyfile(archive.parent / "install.sh", assets / "install.sh")
+    offline = install_env.copy()
+    del offline["MNEMO_RELEASE_URL"]
+    run("/bin/sh", assets / "install.sh", "--clean", env=offline)
     assert not old.exists()
     assert unmanaged.exists()
     assert (models / "cached").read_bytes() == b"model"
