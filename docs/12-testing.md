@@ -19,7 +19,7 @@ tests/
 │   ├── test_domain.py
 │   └── test_use_cases.py
 └── integration/
-    ├── test_in_memory_repository.py   # persistence round-trip
+    ├── test_store_contract.py         # storage behavior and persistence
     ├── test_container.py              # composition root wires a working use case
     ├── test_cli.py                    # CLI commands end-to-end
     ├── test_mcp_server.py             # MCP tools registered + callable
@@ -36,14 +36,25 @@ tests/
 - **One behavior per test;** integration tests assert the adapter honors its port contract.
 - **Determinism:** the `hash` embedder is deterministic, so semantic‑ranking assertions are stable in CI.
 
-## Running
+## Running tests
+
+Run the tests for the changed behavior locally. For example, to check the MCP boundary:
 
 ```bash
-uv run pytest                 # unit + offline integration (default)
-uv run pytest tests/unit      # only unit
-uv run pytest -m heavy        # real-backend integration (downloads models)
+uv run --extra dev pytest tests/integration/test_mcp_server.py tests/integration/test_mcp_wire_contract.py
 ```
 
-## What "done" means per phase
-- A phase is not complete until its new domain/use‑case logic has unit tests and its new adapters have
-  integration tests (see [10-roadmap.md](10-roadmap.md) Definition of Done).
+The [tests workflow](../.github/workflows/tests.yml) runs the default suite on pull
+requests and pushes to `main`. Changes confined to Markdown, `docs/` and `LICENSE`
+are skipped. A manual run is also available. Each job installs locked dependencies
+with `uv sync --locked --extra dev` and runs `uv run pytest`.
+
+| Runner | Managed Python versions |
+|---|---|
+| Ubuntu | 3.10, 3.13 |
+| macOS | 3.13 |
+
+The default selection excludes `heavy` tests. Run a specific model test with
+`uv run --extra dev pytest -m heavy tests/integration/test_pplx_embedder.py`.
+This may download model weights. Retrieval evaluations under `tools/eval/` run
+separately. Use an isolated copy for experiments involving existing memories.

@@ -2,27 +2,11 @@
 
 A practical flow for running and testing mnemo. `uv` is the primary path; plain `pip`/`venv` works too.
 
-## Quick commands — `dev.sh`
+## Development helper
 
-Run the helper from the repo and pick from the menu:
-
-```bash
-./dev.sh
-```
-```
-  1) install        create .venv + editable install (dev + embed)
-  2) update         git pull + reinstall + run tests
-  3) test           run the test suite (offline)
-  4) test (heavy)   real-embedder tests (downloads model)
-  5) demo           quick offline CLI demo
-  6) mcp            print the Claude Code MCP add command
-  7) clean          remove .venv, caches, build artifacts
-  8) purge-data     delete the memory data dir (destructive)
-  0) quit
-```
-
-(For scripting/CI you can also pass a choice directly, e.g. `./dev.sh test -m heavy`.)
-The sections below explain the same steps manually (and the `pip` alternative).
+Run `./dev.sh` in a checkout for the menu. `./dev.sh install` creates an editable
+development environment. `./dev.sh update` reinstalls the package and asks the running
+service to stop. Pull changes separately. `./dev.sh test` accepts pytest arguments.
 
 ## Prerequisites
 
@@ -68,37 +52,38 @@ python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 ```
 
-Editable install (`-e`) means code changes take effect immediately — no reinstall after a `git pull`.
+Reinstall an editable package when its dependencies, version or entry points change.
+Restart the service and reconnect clients to load new code.
 
-## 3. Run the tests
+## 3. Run targeted tests
 
-```bash
-uv run pytest                    # unit + offline integration (in‑memory + SQLite backends)
-uv run pytest tests/unit         # only unit
-uv run pytest -m heavy           # real model integration tests (downloads weights)
-```
-
-Covered: unit (domain, use cases, rank fusion) + integration (store contract on in‑memory and SQLite,
-DI container, CLI, MCP, migration). Offline and fast by default — the `hash` embedder is used so nothing is
-downloaded, and the SQLite backend runs offline (`sqlite-vec` is a small extension). The real‑embedder and the
-legacy LanceDB tests are marked `heavy` and skipped unless requested.
+See [Testing](12-testing.md) for the CI matrix and local commands.
 
 ## 4. Use it — CLI
 
-The default embedder is `pplx`; its runtime is part of the normal install. For a quick model-free check,
-set the `hash` embedder.
+For a model-free example use a temporary store. Keep the environment settings
+inside the subshell so the example stays separate from your regular memory.
 
 ```bash
-export MNEMO_EMBEDDER=hash        # offline; drop this once you installed .[embed]
-
-uv run mnemo store "Use JWT with refresh rotation; httpOnly cookies" --type decision --project checkout-api
-uv run mnemo store "Always confirm destructive DB operations" --type rule --scope global
-uv run mnemo search "how is auth done" --project checkout-api     # current project + global
-uv run mnemo search "destructive operations" --scope all          # cross-project
-uv run mnemo stats
+(
+  set -e
+  export MNEMO_EMBEDDER=hash
+  MNEMO_DATA_DIR="$(mktemp -d)"
+  export MNEMO_DATA_DIR
+  export MNEMO_SQLITE_PATH="$MNEMO_DATA_DIR/memory.db"
+  mnemo create-project checkout-api
+  mnemo store "Use HTTP-only cookies for refresh tokens" --type decision --project checkout-api --topic-key auth/jwt-model
+  mnemo store "Confirm destructive operations" --type rule --scope global
+  mnemo search "refresh tokens" --project checkout-api
+  mnemo browse --type rule --project checkout-api
+  mnemo get --topic-key auth/jwt-model --project checkout-api --json
+  mnemo stats
+)
 ```
 
-(If the venv is activated, drop the `uv run` prefix: `mnemo store ...`.)
+With a development install, activate the environment first using `source .venv/bin/activate`.
+The hash embedder exercises the CLI without downloading weights. Use the default
+`pplx` model for semantic retrieval.
 
 #### Output: human by default, `--json` for agents/scripts
 
@@ -119,7 +104,9 @@ is non-interactive: name a client or pass `--all` to wire and get the result as 
 with neither, it reports the detected clients instead of prompting. Errors stay the same
 in both modes — a clean message on stderr and a non-zero exit code.
 
-All state lives in **one directory** — back up / move / wipe by copying or deleting it.
+The default store, cached weights and runtime files live in separate directories under
+`~/.mnemo/`. The SQLite path can be overridden independently. Run experiments against
+an isolated snapshot and account for committed changes in the write-ahead log.
 
 ### Config (environment variables)
 
@@ -128,8 +115,8 @@ All state lives in **one directory** — back up / move / wipe by copying or del
 | `MNEMO_DATA_DIR` | `~/.mnemo/data` | data directory |
 | `MNEMO_SQLITE_PATH` | `<data>/memory.db` | SQLite store file (SQLite + `sqlite-vec` + FTS5 — the store) |
 | `MNEMO_EMBEDDER` | `pplx` | `pplx` (default, pplx-embed-v1-0.6b int8) · `hash` (model-free tests) |
-| `MNEMO_MODELS_DIR` | `~/.mnemo/models` | model cache (pplx → `~/.mnemo/models/pplx`) |
-| `MNEMO_EMBED_MAX_TOKENS` | `2048` | embedder window cap; over it a memory is rejected (split it) |
+| `MNEMO_MODELS_DIR` | `~/.mnemo/models` | local model cache |
+| `MNEMO_EMBED_MAX_TOKENS` | `2048` | encoder window, subject to the 128-token rule cap and 512-token cap for other types |
 
 ## 5. Use it — MCP (one-command setup)
 
@@ -190,18 +177,15 @@ claude mcp add --scope user mnemo -- uv run --directory /ABS/PATH/to/mnemo mnemo
 > [07-lifecycle-and-ram.md](07-lifecycle-and-ram.md). No manual start/stop needed (`./dev.sh stop` remains as a
 > manual override).
 
-## 6. Update (later)
+## 6. Update a development checkout
 
 ```bash
-cd mnemo
-git checkout main
-git pull
-uv pip install -e ".[dev]"         # only needed when dependencies changed
-uv run pytest                       # sanity check
+git switch main
+git pull --ff-only
+./dev.sh update
 ```
 
-- Code updates apply on `git pull` (editable install) — reinstall only when deps change.
-- Global tool install: `uv tool install --force --from . mnemo` after pulling.
+Reconnect your MCP clients after updating. A connector starts the service on demand.
 
 ## 7. Contributing flow (gitflow: feature → main)
 
