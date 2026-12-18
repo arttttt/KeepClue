@@ -7,6 +7,7 @@ on:
     branches: [main]
     paths-ignore: ["**/*.md", "docs/**", LICENSE]
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths-ignore: ["**/*.md", "docs/**", LICENSE]
   workflow_dispatch:
   workflow_call:
@@ -15,17 +16,18 @@ on:
         type: string
         required: true
 
-# A newer push to a pull request supersedes the run still in progress for it. Every other run
-# (each commit on main) gets a group of its own, so none is dropped from a queue of pushes.
+# A merged PR's ref changes to main. Use its number so closing it cancels only its own CI.
+# Manual runs and release builds stay independent of automatic checks.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
   test:
+    if: github.event.action != 'closed'
     name: ${{ matrix.os }} · Python ${{ matrix.python }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30

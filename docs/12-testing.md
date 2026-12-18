@@ -46,7 +46,10 @@ uv run --extra dev pytest tests/integration/test_mcp_server.py tests/integration
 
 The [tests workflow](../.github/workflows/tests.yml) runs the default suite on pull
 requests and pushes to `main`. Changes confined to Markdown, `docs/` and `LICENSE`
-are skipped. A manual run is also available. Each job installs locked dependencies
+are skipped. A new CI run on `main` cancels the previous automatic run on that
+branch. Updating, closing or merging a pull request cancels any checks still
+running for that PR. Manual tests and release builds run independently of these
+automatic checks. Each job installs locked dependencies
 with `uv sync --locked --extra dev` and runs `uv run --locked --extra dev pytest`.
 
 | Runner | Managed Python | Actions artifact |
