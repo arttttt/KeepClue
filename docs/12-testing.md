@@ -47,12 +47,37 @@ uv run --extra dev pytest tests/integration/test_mcp_server.py tests/integration
 The [tests workflow](../.github/workflows/tests.yml) runs the default suite on pull
 requests and pushes to `main`. Changes confined to Markdown, `docs/` and `LICENSE`
 are skipped. A manual run is also available. Each job installs locked dependencies
-with `uv sync --locked --extra dev` and runs `uv run pytest`.
+with `uv sync --locked --extra dev` and runs `uv run --locked --extra dev pytest`.
 
-| Runner | Managed Python versions |
-|---|---|
-| Ubuntu | 3.10, 3.13 |
-| macOS | 3.13 |
+| Runner | Managed Python | Actions artifact |
+|---|---|---|
+| Ubuntu x86-64 | 3.10 | Source compatibility tests only |
+| Ubuntu 22.04 x86-64 | 3.13 | `mnemo-linux-x86_64` |
+| Ubuntu 22.04 ARM64 | 3.13 | `mnemo-linux-arm64` |
+| macOS 15 Apple Silicon | 3.13 | `mnemo-macos-arm64` |
+
+Each 3.13 job builds the native archive and exercises the installer in a temporary
+directory before uploading. The checks cover the version, native imports, MCP
+startup, checksum rejection, updates, cleanup and persistence of a test memory.
+Regular CI builds use `0.0.0.dev<run_id>`. The release workflow supplies a calendar
+version to the same jobs.
+
+To try a trusted build, download the matching artifact from the Actions run,
+unzip it and run `sh install.sh` in the extracted folder. Keep the script,
+`SHA256SUMS` and the archive together. To test alongside an existing installation
+without opening its store, use a temporary prefix and data directory.
+
+```sh
+(
+  set -e
+  trial=$(mktemp -d)
+  export MNEMO_INSTALL_PREFIX="$trial/local" MNEMO_DATA_DIR="$trial/data"
+  export MNEMO_SQLITE_PATH="$trial/data/memory.db" MNEMO_EMBEDDER=hash
+  sh install.sh
+  "$trial/local/bin/mnemo" version
+  "$trial/local/bin/mnemo" stats
+)
+```
 
 The default selection excludes `heavy` tests. Run a specific model test with
 `uv run --extra dev pytest -m heavy tests/integration/test_pplx_embedder.py`.

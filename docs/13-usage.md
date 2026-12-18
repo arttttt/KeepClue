@@ -2,56 +2,65 @@
 
 ## Install a release
 
-Choose a calendar release under [GitHub Releases](https://github.com/arttttt/mnemo/releases).
-Its **Install** command passes the exact wheel URL to `uv tool install`. You can also
-download the attached `.whl` file and pass its local path. For example, from a
-directory containing only the selected mnemo wheel:
+Use the latest [GitHub release](https://github.com/arttttt/mnemo/releases)
+on Apple Silicon or Linux with glibc (x86-64 or ARM64). The installer uses a
+POSIX shell, curl, tar, awk and either sha256sum or shasum. Each archive
+includes Python 3.13, the CLI, MCP connector, service and native dependencies.
+Model weights download on first use and stay under `~/.mnemo/models` by default.
 
-```bash
-uv tool install --managed-python --python 3.13 ./mnemo-*.whl
+```sh
+curl -fsSL https://github.com/arttttt/mnemo/releases/latest/download/install.sh | sh
+```
+
+From a repository checkout run `./install.sh` for the same result. For a specific
+version use the command in its release notes. An unzipped [CI artifact](12-testing.md)
+has everything for an offline install. Run `sh install.sh` beside its `SHA256SUMS`
+and `.tar.gz` files. An explicit `MNEMO_RELEASE_URL` overrides both sources and
+must point to a directory containing those files.
+
+The default prefix is `~/.local`. To change it, set `MNEMO_INSTALL_PREFIX` to an
+absolute path before installing. Put the prefix's `bin` directory on your PATH
+in your shell profile. For the default prefix, try the following in a terminal.
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
 mnemo version
 mnemo setup --dry-run
 mnemo setup
 ```
 
-If uv reports that the tool directory is missing from your PATH, run `uv tool update-shell`
-and open a new terminal before running `mnemo setup`. The client needs to find the
-installed `mnemo-mcp` executable. The same installation provides `mnemo-service`.
+## Update and clean up
 
-## Update or migrate from a checkout
+```sh
+mnemo update
+mnemo update --clean
+```
 
-1. Close the connected MCP clients. Allow the previous service to exit after its
-   idle grace period (five minutes by default). For an old development checkout
-   you can also use `./dev.sh stop` there.
-2. Leave any activated development environment and run the new release's **Install**
-   command. Each release has its own wheel URL. Verify the result with `mnemo version`.
-3. If a client used a checkout, replace its old `uv run --directory ... mnemo-mcp`
-   or checkout-specific executable with the absolute path printed by
-   `command -v mnemo-mcp`. Preserve any custom environment settings. Use
-   `mnemo setup --dry-run` to preview the client configuration.
-4. Reopen the clients. The connector starts the new service on demand. The default
-   store remains under `~/.mnemo/data` across installations.
+Choose the second command to remove unused managed versions after a successful
+update. The same option works with `./install.sh --clean` and `curl ... | sh -s -- --clean`.
+The installer verifies SHA-256, tests the new build on temporary storage, then
+switches all three commands together through `~/.local/share/mnemo/current`.
+It leaves client configuration, the database and model caches in place.
 
-## Prerequisites
+Old processes can finish using their original runtime. Close the connected MCP
+clients and let the old service exit after its idle grace period (five minutes
+by default). Reconnect to load the new version. Run `mnemo update --clean`
+again to remove versions that were still running during the first cleanup.
 
-- **macOS or Linux.** CI tests both. Windows is not supported: the service and the connector use
-  Unix-only modules (`fcntl`, `resource`) and signals.
-- **Python 3.10+ whose `sqlite3` can load SQLite extensions** (CI runs 3.10 and 3.13). mnemo keeps its
-  vectors in sqlite-vec, an SQLite extension, and Python can load one only when it was built with
-  `--enable-loadable-sqlite-extensions`.
-  - Can: the Python builds uv installs, Homebrew's, conda-forge's, and the packages of Debian and Ubuntu,
-    Fedora, Arch and Alpine.
-  - Cannot: the macOS system Python (`/usr/bin/python3`, which is also only 3.9), the python.org installer
-    for macOS, and pyenv's default build.
-  - To check an interpreter:
-    `python3 -c "import sqlite3; sqlite3.connect(':memory:').enable_load_extension(True); print('ok')"`
-    prints `ok`, or fails with an AttributeError. On such a Python mnemo installs, then stops when it
-    opens the store, with an error that names the interpreter. An MCP client shows only that the
-    service exited; the error is in `~/.mnemo/run/service.log`.
-- Install [uv](https://docs.astral.sh/uv/). The release command selects a managed
-  Python 3.13 with SQLite extension support. Native dependencies such as
-  `llama-cpp-python` may require a C++ toolchain during installation.
-- Model weights download into `~/.mnemo/models` on first use and are cached locally.
+## Migrate from a checkout
+
+1. Close client sessions. For an old development checkout, `./dev.sh stop` there
+   stops the service. Deactivate the development environment.
+2. Run `./install.sh` or the release command above. If an existing tool owns a
+   command in the target directory, the installer stops. Move that tool aside
+   or choose another prefix. Cleanup leaves source checkouts and unrelated tools alone.
+3. Check `mnemo version` and `command -v mnemo-mcp`. In each client, replace the
+   old `uv run --directory ... mnemo-mcp` command and arguments with the stable
+   path to `mnemo-mcp` from the new prefix. Preserve any custom environment
+   variables, especially storage paths. Preview automatic setup with
+   `mnemo setup --dry-run`.
+4. Reopen the clients. The default store remains under `~/.mnemo/data`.
+   Future updates keep the same executable paths.
 
 ## Use the CLI
 
@@ -93,7 +102,7 @@ mnemo get --topic-key auth/jwt-model --project checkout-api --json
 mnemo stats --json
 ```
 
-`--json` works on every command (including `version` and `setup`). Under `--json`, `setup`
+All commands except the installer command `update` support `--json`. Under `--json`, `setup`
 is non-interactive: name a client or pass `--all` to wire and get the result as JSON;
 with neither, it reports the detected clients instead of prompting. Errors stay the same
 in both modes — a clean message on stderr and a non-zero exit code.
@@ -173,6 +182,10 @@ claude mcp add --scope user mnemo -- uv run --directory /ABS/PATH/to/mnemo mnemo
 
 ## Development from source
 
+Install [uv](https://docs.astral.sh/uv/) and a C++ toolchain for
+`llama-cpp-python`. Development requires Python 3.10+ with loadable SQLite
+extensions. The command below selects a compatible managed Python.
+
 Use a feature branch based on `main`. Source installs report `0.0.0.dev0`.
 Release builds receive their version in a temporary checkout.
 
@@ -191,13 +204,16 @@ See [testing](12-testing.md) for targeted tests and the CI matrix.
 
 ## Publish a release
 
-From **Actions → Release → Run workflow**, select `main`. The [release workflow](../.github/workflows/release.yml)
-runs the test matrix, then selects the UTC date at build time. The first release
-uses `YYYY.MM.DD`. Further releases that day use one more than the highest suffix,
+Under **Actions → Release → Run workflow**, select a branch. Leave **Publish**
+off to build and test without creating a tag. To publish, select `main` and
+enable **Publish**. The [release workflow](../.github/workflows/release.yml)
+selects one UTC date for the selected commit. The first release uses
+`YYYY.MM.DD`. Further releases that day use one more than the highest suffix,
 starting with `.1`. Existing tags from the previous version scheme are ignored.
+Python normalizes leading zeros, so tag `2027.01.02.1` corresponds to CLI
+version `2027.1.2.1`.
 
-The workflow updates package metadata and the lock file in the runner's checkout,
-builds the wheel and installs it outside the repository. After a successful smoke
-test it publishes the wheel, installation command and generated release notes
-against the tested commit. Python normalizes leading zeros, so tag `2027.01.02.1`
-corresponds to wheel and CLI version `2027.1.2.1`.
+The [CI jobs](12-testing.md) stamp the package and lock file in temporary
+checkouts. After all checks pass, the publish job compares the installers,
+verifies the three archives and attaches those exact files, `SHA256SUMS`
+and `install.sh` to the GitHub release. The tag targets the tested commit.

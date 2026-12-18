@@ -83,7 +83,7 @@ Notation: **MUST** — required for v1, **SHOULD** — desirable, **MAY** — op
 - **NFR‑15 (SHOULD).** `search` latency — < ~200 ms at typical volume (tens to hundreds of thousands of records).
 
 ### Operations
-- **NFR‑16 (SHOULD).** Install the release wheel with `uv tool install` and initialize storage automatically.
+- **NFR‑16 (SHOULD).** Install prebuilt releases with a shell command. Updates and optional cleanup preserve stored memories, models and client configuration.
 - **NFR‑17 (SHOULD).** Data in a single directory (`~/.mnemo/`), easy to back up / move / delete.
 - **NFR‑18 (MAY).** Export/import of memory (portability, no lock‑in).
 

@@ -165,6 +165,7 @@ call is still a text result with `isError: true`.
 | Command | Purpose |
 |---|---|
 | `mnemo version` | Read the installed distribution version |
+| `mnemo update [--clean]` | Install the latest release and optionally remove unused managed builds |
 | `mnemo stats` | Count memories by type and report pending vectors |
 | `mnemo reindex --dry-run` | Preview a rebuild of embeddings |
 | `mnemo reindex` | Rebuild vectors and stop the shared service so connectors can restart it |

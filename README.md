@@ -32,16 +32,26 @@ The experimental MCP `recall` tool uses a local generator only when called with 
 
 ## Install & use
 
-On macOS or Linux, open [GitHub Releases](https://github.com/arttttt/mnemo/releases)
-and run the **Install** command from a calendar release. It installs the wheel and
-its dependencies in an isolated [uv](https://docs.astral.sh/uv/) tool environment.
-Then run:
+On Apple Silicon or Linux (x86-64 or ARM64 with glibc), install the latest
+[release](https://github.com/arttttt/mnemo/releases) with one command.
 
-```bash
+```sh
+curl -fsSL https://github.com/arttttt/mnemo/releases/latest/download/install.sh | sh
+```
+
+From a checkout, run `./install.sh`. To try a [CI build](docs/12-testing.md)
+before release, unzip its artifact and run `sh install.sh` inside it. The archive
+includes Python and native dependencies. Model weights download on first use.
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
 mnemo version
 mnemo setup --dry-run
 mnemo setup
 ```
+
+Update with `mnemo update`. Use `mnemo update --clean` to remove unused managed
+builds. Both preserve memory, cached models and client settings.
 
 See [installation and updates](docs/13-usage.md) for requirements, migration from
 a checkout and CLI examples. See the [MCP reference](docs/05-mcp-api.md) for tool
