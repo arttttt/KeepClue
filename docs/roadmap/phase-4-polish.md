@@ -1,5 +1,8 @@
 # Phase 4 — Polish & optional upgrades
 
+> Historical proposal. See [current status](../10-roadmap.md) and the
+> [decision to reject background consolidation](../08-consolidation.md).
+
 **Goal:** make it pleasant and robust to install and operate; add quality upgrades that are opt‑in.
 
 Step format: **Why** (the requirement) · **What** (exactly what to do) · **Done when** (verifiable).

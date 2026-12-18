@@ -29,7 +29,7 @@ under `~/.mnemo/data/`, no server, ~0 idle RAM. **One backend only — we don't 
   See [the ADR](adr/0001-storage-engine.md#why-a-blob-column--scalar-distance-not-a-vec0-virtual-table) for why
   `BLOB`+scalar over `vec0`.
 - **Lexical search:** FTS5 (BM25), built into SQLite (external‑content over `content`, trigger‑synced).
-- **Hybrid:** dense + lexical fused by reciprocal‑rank fusion (k=60) in the adapter.
+- **Hybrid:** dense + lexical fused by weighted reciprocal rank fusion (k=60) in the application layer.
 
 Full rationale and the alternatives weighed (LanceDB, a two‑store split, DuckDB, Postgres+pgvector, libSQL) are
 in [adr/0001-storage-engine.md](adr/0001-storage-engine.md). In short: LanceDB (the earlier choice) is an
@@ -41,18 +41,12 @@ fork with native DiskANN ANN) is the upgrade path if we ever outgrow brute‑for
 
 - Local, CPU, no API key. Default model = **`pplx-embed-v1-0.6b` int8 ONNX** (chosen 2026-06; see
   [06-models.md](06-models.md) and [research/embedder-benchmark.md](research/embedder-benchmark.md);
-  q4 is the fast profile if latency-bound). Loaded via `onnxruntime` directly (`trust_remote_code` +
-  pinned revision; its custom architecture is loaded directly through ONNX Runtime). dim 1024.
-- One‑time weights download at install; afterwards fully offline.
+  1024 dimensions). The runtime loads a pinned ONNX model and caches weights on first use.
 
-## Consolidation‑model inference
+## Optional read stages
 
-Consolidation is a staged pipeline (see [08-consolidation.md](08-consolidation.md)); each model class has its runtime:
-- **Reranker + NLI (cross‑encoders):** `sentence-transformers.CrossEncoder` on CPU — small, fast, accurate RAM.
-- **Generator (LLM):** **llama.cpp** via `llama-cpp-python` — on‑demand load/unload, GGUF quants, **GBNF grammar**
-  for guaranteed‑valid JSON. **Alternative:** Ollama with `keep_alive=0` (simpler install, auto‑unload).
-  **Rejected for the core: vLLM** — built for sustained concurrent serving; our LLM stage is a single background
-  batch job, and a resident vLLM violates the on‑demand/RAM goals.
+The generator uses llama.cpp through `llama-cpp-python` to answer explicit recall
+requests. Reranking is disabled by default. See [model choices](06-models.md).
 
 ## On‑demand lifecycle: **connector‑spawned service** + grace idle‑exit
 
@@ -62,9 +56,8 @@ Consolidation is a staged pipeline (see [08-consolidation.md](08-consolidation.m
 
 ## Packaging / install
 
-- Distribute via **`uvx` / `pipx`** (Python) — run without a manual venv.
-- `mnemo init <client>` writes the MCP config (pointing each client at `mnemo-mcp`) for Claude Code / Cursor / etc.
-- Single data dir `~/.mnemo/` (data + run/ + logs).
+- See [installation and updates](13-usage.md). `mnemo setup` configures MCP clients.
+- The default `~/.mnemo/` layout separates data, model cache and runtime files.
 
 ## Dependency shortlist (Python)
 
@@ -86,31 +79,18 @@ Dependencies point **inward** (domain ← application ← adapters ← infrastru
 src/mnemo/
 ├── domain/            # entities & pure rules: Memory, types, scopes, hashing/normalize. No deps.
 ├── application/       # use cases + ports (interfaces)
-│   ├── ports.py         EmbedderPort, MemoryRepositoryPort
-│   └── use_cases.py     RememberMemory, SearchMemory
+│   ├── ports/           TextEmbedder, MemoryRepository
+│   └── use_cases/       application operations
 ├── adapters/          # implement ports / handle I/O
-│   ├── store/           InMemoryMemoryRepository (offline/tests), SqliteVecMemoryRepository
+│   ├── store/           SQLite repositories
 │   ├── embedding/       HashEmbedder (model-free tests)
 │   ├── mcp/             MCPServer controller exposing remember/search/delete
 │   └── cli/             Typer controller
 └── infrastructure/    # composition root: config, wiring (DI), entrypoints
     ├── config.py
-    └── container.py     builds use cases from config (selects adapters)
+    └── composition.py   builds use cases from config (selects adapters)
 ```
 
 - **Ports live in `application`**; concrete adapters implement them (Dependency Inversion).
 - Domain and use cases import **nothing** from `mcp`, `sqlite`, ONNX Runtime, or `llama.cpp`.
 - Adding a backend = a new adapter; the core stays untouched (Open/Closed). Adapters are swappable (Liskov).
-
-## What we deliberately do NOT build
-
-- A vector store / ANN index (use `sqlite-vec`).
-- An embedding model or inference engine (use ONNX / llama.cpp).
-- A knowledge graph DB (out of scope — a deterministic typed‑edge table covers the need; we do **not** build an
-  inferred knowledge graph; see [adr/0001-storage-engine.md](adr/0001-storage-engine.md)).
-
-## Reuse as a starting skeleton (don't start from zero)
-
-- **`mcp-server-qdrant`** (official) — a clean MCP→store skeleton to learn the FastMCP + tool wiring from.
-- **Ogham MCP** — reference for "no‑LLM (regex) write path + typed store tools" patterns.
-- We graft our typed memory layer + on‑demand lifecycle + background consolidation on top.

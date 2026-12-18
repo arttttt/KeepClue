@@ -1,5 +1,7 @@
 # 11 — Alternatives Research
 
+> Historical survey from the initial design. See [current implementation status](10-roadmap.md) for the decisions that shipped.
+
 Why build instead of adopting. Survey of existing local memory solutions (as of June 2026) against
 our axioms: strictly local · on‑demand · no Docker daemon · no LLM on the write path · 16 GB · 10+ agents · typed layer.
 

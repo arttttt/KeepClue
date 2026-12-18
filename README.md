@@ -10,9 +10,9 @@ every time.
 
 - **local‑first** — the embedder and the optional `recall` model run on your machine; external model
   providers are a possible option, not a requirement;
-- **deterministic** — a write is a local embedding + insert, with no LLM in the loop. mnemo never runs
+- **deterministic** — the writer controls the text and revisions. mnemo never runs
   a model over your memories to extract, merge, or summarize them, and nothing rewrites them in the
-  background; a stored memory changes only on an explicit `supersede` / `topic_key` signal;
+  background; a stored memory changes only on an explicit update using the same `topic_key`;
 - **on‑demand** — nothing runs in the background; the shared service starts under load and exits after
   an idle grace period;
 - **no Docker, no external DB** — the whole store is one process over SQLite + `sqlite-vec` + FTS5;
@@ -24,11 +24,10 @@ every time.
 
 ## How writes work
 
-A write is a local embedding + insert — no LLM on the path. Many memory tools run an LLM on every
-write to extract or summarize what was said, and some keep rewriting it in the background; mnemo
-doesn't, so what you store is what you get back. The only LLM in the system is the opt‑in `recall`
-read tool: it loads a small model on demand to synthesize an answer over retrieved memories, then
-unloads it, and it never changes what's stored (`recall` is gated behind an explicit `force` flag).
+The service commits the memory and its full-text index first. Workers compute the vector
+locally, so the text is searchable while the vector is pending. The CLI embeds inline.
+Reusing a topic key preserves the previous version for inspection with `get`.
+The experimental MCP `recall` tool uses a local generator only when called with `force=true`.
 
 ## Retrieval quality
 

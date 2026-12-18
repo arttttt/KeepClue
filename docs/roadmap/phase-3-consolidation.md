@@ -1,5 +1,8 @@
 # Phase 3 — Background consolidation
 
+> Historical proposal. See [current status](../10-roadmap.md) and the
+> [decision to reject background consolidation](../08-consolidation.md).
+
 **Goal:** a background worker improves memory off the hot path with a small local model — **concurrent from the
 start** — and it never decides staleness on its own (flag‑only).
 

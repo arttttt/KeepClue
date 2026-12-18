@@ -1,5 +1,8 @@
 # Post‑MVP (after the initial scope)
 
+> Historical proposal. See [current status](../10-roadmap.md) and the
+> [decision to reject background consolidation](../08-consolidation.md).
+
 These are committed for later. They are deliberately **not** in the initial scope, but the MVP is designed so
 they add cleanly (e.g. the schema is forward‑compatible).
 
