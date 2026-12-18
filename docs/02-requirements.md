@@ -83,7 +83,7 @@ Notation: **MUST** — required for v1, **SHOULD** — desirable, **MAY** — op
 - **NFR‑15 (SHOULD).** `search` latency — < ~200 ms at typical volume (tens to hundreds of thousands of records).
 
 ### Operations
-- **NFR‑16 (SHOULD).** Install in 1–2 commands (`uvx` / `pipx` / `npx`), no manual DB setup.
+- **NFR‑16 (SHOULD).** Install the release wheel with `uv tool install` and initialize storage automatically.
 - **NFR‑17 (SHOULD).** Data in a single directory (`~/.mnemo/`), easy to back up / move / delete.
 - **NFR‑18 (MAY).** Export/import of memory (portability, no lock‑in).
 

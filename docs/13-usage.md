@@ -1,12 +1,36 @@
-# 13 — Build, install, use, update
+# 13 — Install, use and update mnemo
 
-A practical flow for running and testing mnemo. `uv` is the primary path; plain `pip`/`venv` works too.
+## Install a release
 
-## Development helper
+Choose a calendar release under [GitHub Releases](https://github.com/arttttt/mnemo/releases).
+Its **Install** command passes the exact wheel URL to `uv tool install`. You can also
+download the attached `.whl` file and pass its local path. For example, from a
+directory containing only the selected mnemo wheel:
 
-Run `./dev.sh` in a checkout for the menu. `./dev.sh install` creates an editable
-development environment. `./dev.sh update` reinstalls the package and asks the running
-service to stop. Pull changes separately. `./dev.sh test` accepts pytest arguments.
+```bash
+uv tool install --managed-python --python 3.13 ./mnemo-*.whl
+mnemo version
+mnemo setup --dry-run
+mnemo setup
+```
+
+If uv reports that the tool directory is missing from your PATH, run `uv tool update-shell`
+and open a new terminal before running `mnemo setup`. The client needs to find the
+installed `mnemo-mcp` executable. The same installation provides `mnemo-service`.
+
+## Update or migrate from a checkout
+
+1. Close the connected MCP clients. Allow the previous service to exit after its
+   idle grace period (five minutes by default). For an old development checkout
+   you can also use `./dev.sh stop` there.
+2. Leave any activated development environment and run the new release's **Install**
+   command. Each release has its own wheel URL. Verify the result with `mnemo version`.
+3. If a client used a checkout, replace its old `uv run --directory ... mnemo-mcp`
+   or checkout-specific executable with the absolute path printed by
+   `command -v mnemo-mcp`. Preserve any custom environment settings. Use
+   `mnemo setup --dry-run` to preview the client configuration.
+4. Reopen the clients. The connector starts the new service on demand. The default
+   store remains under `~/.mnemo/data` across installations.
 
 ## Prerequisites
 
@@ -24,42 +48,12 @@ service to stop. Pull changes separately. `./dev.sh test` accepts pytest argumen
     prints `ok`, or fails with an AttributeError. On such a Python mnemo installs, then stops when it
     opens the store, with an error that names the interpreter. An MCP client shows only that the
     service exited; the error is in `~/.mnemo/run/service.log`.
-- **[uv](https://docs.astral.sh/uv/)** — effectively required, not just convenient: it provides a
-  suitable interpreter. Note that uv takes a Python 3.10+ already on the machine before it downloads its
-  own; if that one cannot load extensions, ask for uv's own with `uv venv --managed-python`. With plain
-  `pip`/`venv` you must first install a suitable Python yourself.
-- The default install includes the runtime for the pplx embedder and recall generator. Model weights are
-  fetched once into `~/.mnemo/models`, then loaded cache-first without a network round-trip.
+- Install [uv](https://docs.astral.sh/uv/). The release command selects a managed
+  Python 3.13 with SQLite extension support. Native dependencies such as
+  `llama-cpp-python` may require a C++ toolchain during installation.
+- Model weights download into `~/.mnemo/models` on first use and are cached locally.
 
-## 1. Get the code
-
-```bash
-git clone https://github.com/arttttt/mnemo.git
-cd mnemo
-```
-
-## 2. Build & install (dev)
-
-**uv:**
-```bash
-uv venv                          # create .venv
-uv pip install -e ".[dev]"       # default pplx + recall runtimes, plus pytest
-```
-
-**pip:**
-```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-```
-
-Reinstall an editable package when its dependencies, version or entry points change.
-Restart the service and reconnect clients to load new code.
-
-## 3. Run targeted tests
-
-See [Testing](12-testing.md) for the CI matrix and local commands.
-
-## 4. Use it — CLI
+## Use the CLI
 
 For a model-free example use a temporary store. Keep the environment settings
 inside the subshell so the example stays separate from your regular memory.
@@ -118,7 +112,7 @@ an isolated snapshot and account for committed changes in the write-ahead log.
 | `MNEMO_MODELS_DIR` | `~/.mnemo/models` | local model cache |
 | `MNEMO_EMBED_MAX_TOKENS` | `2048` | encoder window, subject to the 128-token rule cap and 512-token cap for other types |
 
-## 5. Use it — MCP (one-command setup)
+## Connect MCP clients
 
 `mnemo setup` wires a client to the connector for you — no hand-editing JSON. It resolves the right
 launch command (an absolute `mnemo-mcp`, or `uv run --directory <repo> mnemo-mcp` from a checkout) and
@@ -177,25 +171,33 @@ claude mcp add --scope user mnemo -- uv run --directory /ABS/PATH/to/mnemo mnemo
 > [07-lifecycle-and-ram.md](07-lifecycle-and-ram.md). No manual start/stop needed (`./dev.sh stop` remains as a
 > manual override).
 
-## 6. Update a development checkout
+## Development from source
+
+Use a feature branch based on `main`. Source installs report `0.0.0.dev0`.
+Release builds receive their version in a temporary checkout.
 
 ```bash
-git switch main
-git pull --ff-only
-./dev.sh update
+git clone https://github.com/arttttt/mnemo.git
+cd mnemo
+uv sync --managed-python --python 3.13 --locked --extra dev
+source .venv/bin/activate
+mnemo version
 ```
 
-Reconnect your MCP clients after updating. A connector starts the service on demand.
+The optional `./dev.sh` helper provides a menu. `./dev.sh install` creates an
+editable environment. Pull changes separately, then run `./dev.sh update` to
+reinstall dependencies and stop the old service. Reconnect clients to load new code.
+See [testing](12-testing.md) for targeted tests and the CI matrix.
 
-## 7. Contributing flow (gitflow: feature → main)
+## Publish a release
 
-```bash
-git checkout main && git pull
-git checkout -b feature/<short-name>
-# ... code + unit/integration tests ...
-uv run pytest
-git push -u origin feature/<short-name>
-# open a PR into main; merge when green
-```
+From **Actions → Release → Run workflow**, select `main`. The [release workflow](../.github/workflows/release.yml)
+runs the test matrix, then selects the UTC date at build time. The first release
+uses `YYYY.MM.DD`. Further releases that day use one more than the highest suffix,
+starting with `.1`. Existing tags from the previous version scheme are ignored.
 
-No `develop` branch — feature branches target `main` directly.
+The workflow updates package metadata and the lock file in the runner's checkout,
+builds the wheel and installs it outside the repository. After a successful smoke
+test it publishes the wheel, installation command and generated release notes
+against the tested commit. Python normalizes leading zeros, so tag `2027.01.02.1`
+corresponds to wheel and CLI version `2027.1.2.1`.

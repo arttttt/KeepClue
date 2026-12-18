@@ -8,13 +8,10 @@ A persistent memory layer for AI coding agents (Claude Code, Cursor, Windsurf, a
 remembers decisions, bugs, progress, and rules across sessions, so you don't re‑explain your project
 every time.
 
-- **local‑first** — the embedder and the optional `recall` model run on your machine; external model
-  providers are a possible option, not a requirement;
-- **deterministic** — the writer controls the text and revisions. mnemo never runs
-  a model over your memories to extract, merge, or summarize them, and nothing rewrites them in the
-  background; a stored memory changes only on an explicit update using the same `topic_key`;
-- **on‑demand** — nothing runs in the background; the shared service starts under load and exits after
-  an idle grace period;
+- **local-first** — your memories, embeddings and optional answer generation stay on your machine.
+  Model weights download on first use.
+- **deterministic revisions** — reuse a topic key to update an earlier entry. Its history stays available.
+- **on-demand** — connectors share one service that exits after an idle grace period.
 - **no Docker, no external DB** — the whole store is one process over SQLite + `sqlite-vec` + FTS5;
 - **typed & project‑scoped** — `decision / progress / rule / learning / research / working-notes`,
   scoped per project, with first‑class cross‑project search on request (`scope=all`);
@@ -31,14 +28,21 @@ The experimental MCP `recall` tool uses a local generator only when called with 
 
 ## Retrieval quality
 
-Retrieval is tested in‑repo (`tools/eval/`) against public benchmarks (LoCoMo, LongMemEval) and a
-real project‑fact set, where it compares favorably with other open‑source memory servers on Recall@k
-and abstention.
+[Evaluation tools](tools/README.md) cover LoCoMo, LongMemEval and project-specific retrieval.
 
 ## Install & use
 
-mnemo runs on macOS and Linux, under Python 3.10+ whose `sqlite3` can load SQLite extensions: the
-macOS system Python, the python.org installer for macOS and pyenv's default build cannot.
+On macOS or Linux, open [GitHub Releases](https://github.com/arttttt/mnemo/releases)
+and run the **Install** command from a calendar release. It installs the wheel and
+its dependencies in an isolated [uv](https://docs.astral.sh/uv/) tool environment.
+Then run:
 
-See [docs/13-usage.md](docs/13-usage.md) for install, the CLI, and one‑command MCP client setup
-(`mnemo setup`). The full tool surface is in [docs/05-mcp-api.md](docs/05-mcp-api.md).
+```bash
+mnemo version
+mnemo setup --dry-run
+mnemo setup
+```
+
+See [installation and updates](docs/13-usage.md) for requirements, migration from
+a checkout and CLI examples. See the [MCP reference](docs/05-mcp-api.md) for tool
+arguments and results.
