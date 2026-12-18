@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/tests.yml
+
+  release:
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      UV_PYTHON_PREFERENCE: only-managed
+      CMAKE_ARGS: -DGGML_NATIVE=OFF
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          python-version: "3.13"
+
+      - name: Build the calendar-versioned wheel
+        id: build
+        shell: bash
+        run: |
+          tag=$(git tag --list | python3 tools/release_version.py)
+          uv version --no-sync "$tag"
+          uv build --wheel --no-sources
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Verify the installed wheel outside the checkout
+        shell: bash
+        env:
+          UV_TOOL_BIN_DIR: ${{ runner.temp }}/mnemo-bin
+          UV_TOOL_DIR: ${{ runner.temp }}/mnemo-tools
+          MNEMO_DATA_DIR: ${{ runner.temp }}/mnemo-smoke
+          MNEMO_EMBEDDER: hash
+          MNEMO_GENERATOR: "off"
+        run: |
+          uv tool install --python 3.13 dist/*.whl
+          export PATH="$UV_TOOL_BIN_DIR:$PATH"
+          expected=$(uv version --short --frozen)
+          cd "$RUNNER_TEMP"
+          test "$(mnemo version)" = "$expected"
+          command -v mnemo-mcp
+          command -v mnemo-service
+          mnemo create-project smoke
+          mnemo store "Installed from a wheel" --project smoke --topic-key release/check
+          mnemo get --project smoke --topic-key release/check --json | grep -F 'Installed from a wheel'
+
+      - name: Publish the tested commit and wheel
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.build.outputs.tag }}
+        run: |
+          wheel=$(basename dist/*.whl)
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/$wheel"
+          printf -v notes '## Install\n\n    uv tool install --managed-python --python 3.13 %s' "$url"
+          gh release create "$TAG" "dist/$wheel" --target "$GITHUB_SHA" \
+            --title "mnemo $TAG" --generate-notes --notes "$notes"

@@ -9,6 +9,7 @@ on:
   pull_request:
     paths-ignore: ["**/*.md", "docs/**", LICENSE]
   workflow_dispatch:
+  workflow_call:
 
 # A newer push to a pull request supersedes the run still in progress for it. Every other run
 # (each commit on main) gets a group of its own, so none is dropped from a queue of pushes.
