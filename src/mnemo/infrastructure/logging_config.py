@@ -9,8 +9,9 @@ encode from any inline (backpressure) work in the logs.
 from __future__ import annotations
 
 import logging
-import os
 import threading
+
+from mnemo.infrastructure.paths import setting
 
 _FORMAT = "%(asctime)s %(levelname)s %(name)s [%(threadName)s] %(message)s"
 
@@ -40,14 +41,14 @@ def _log_thread_death(args: threading.ExceptHookArgs) -> None:
 
 
 def configure_logging() -> None:
-    """Route the `mnemo` and `llmkit` logger trees to stderr at MNEMO_LOG_LEVEL (default INFO).
+    """Route the `mnemo` and `llmkit` logger trees to stderr at KEEPCLUE_LOG_LEVEL (default INFO).
 
     Idempotent: re-calling only refreshes the level (the handler is added once).
     `propagate` is disabled so each record is emitted once by our handler, not again by
     the root/uvicorn configuration. `llmkit` is mnemo's inference package, so its load/run
     logs (model timing + RSS) surface through here too.
     """
-    level = os.environ.get("MNEMO_LOG_LEVEL", "INFO").upper()
+    level = setting("LOG_LEVEL", "INFO").upper()
     for name in ("mnemo", "llmkit"):
         logger = logging.getLogger(name)
         if not logger.handlers:

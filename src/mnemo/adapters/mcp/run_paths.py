@@ -1,4 +1,4 @@
-"""Filesystem layout for the on-demand service's runtime state (``~/.mnemo/run``).
+"""Filesystem layout for the on-demand service's runtime state (``~/.keepclue/run``).
 
 A single place that derives the runtime directories from the config, so the
 launcher (pidfile / spawn lock), the service (idle sweep) and the connector
@@ -12,7 +12,7 @@ from mnemo.infrastructure.config import Config
 
 
 def run_dir(config: Config) -> Path:
-    """The runtime directory that sits next to the data dir (e.g. ``~/.mnemo/run``)."""
+    """The runtime directory that sits next to the data dir (e.g. ``~/.keepclue/run``)."""
     return Path(config.data_dir).expanduser().parent / "run"
 
 
