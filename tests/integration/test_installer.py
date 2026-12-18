@@ -4,6 +4,7 @@ import os
 import platform
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -15,7 +16,7 @@ INSTALLER = Path(__file__).resolve().parents[2] / "install.sh"
 
 
 @pytest.fixture
-def install_env(tmp_path):
+def install_env(tmp_path, free_tcp_port):
     release = tmp_path / "assets"
     release.mkdir()
     prefix = tmp_path / "local tools"
@@ -29,6 +30,9 @@ def install_env(tmp_path):
         "MNEMO_MODELS_DIR": str(data.parent / "models"),
         "MNEMO_EMBEDDER": "hash",
         "MNEMO_GENERATOR": "off",
+        "MNEMO_PORT": str(free_tcp_port),
+        "MNEMO_IDLE_GRACE_SECONDS": "0.2",
+        "MNEMO_IDLE_CHECK_INTERVAL_SECONDS": "0.1",
     }
 
 
@@ -74,6 +78,18 @@ def test_install_and_update_release_without_project_or_system_python(tmp_path, i
     runtime = active / "python/bin/python3.13"
     run(runtime, "-I", "-c", "import llama_cpp, onnxruntime, sqlite_vec, mnemo.adapters.mcp.service")
     run("mnemo-mcp", stdin="")
+    # The detached service can outlive the connector. Wait for its lease to end
+    # before testing the separate, controlled lock held across the update below.
+    deadline = time.monotonic() + 15
+    with runtime.open("rb") as executable:
+        while True:
+            try:
+                fcntl.flock(executable, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    pytest.fail("The isolated MCP service did not exit after disconnect")
+                time.sleep(0.1)
     run("mnemo", "create-project", "trial")
     run("mnemo", "store", "Keep this", "--project", "trial", "--topic-key", "original")
     models = Path(install_env["MNEMO_MODELS_DIR"])
