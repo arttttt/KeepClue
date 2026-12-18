@@ -7,9 +7,12 @@ the bare JSON payload under ``--json`` (for agents and scripts).
 from __future__ import annotations
 
 import logging
+import os
+import sys
 import time
 from collections import Counter
 from dataclasses import asdict
+from pathlib import Path
 from typing import Optional
 
 import typer
@@ -51,6 +54,24 @@ def show_version(json_out: bool = output.json_option()) -> None:
     """Show the installed mnemo version."""
     version = installed_version()
     output.render({"version": version}, version, as_json=json_out)
+
+
+@app.command()
+def update(
+    clean: bool = typer.Option(False, "--clean", help="Remove unused older managed builds."),
+) -> None:
+    """Install the latest release using the bundled installer."""
+    bundle = Path(sys.prefix).resolve().parent
+    if not (bundle / ".mnemo-sha256").is_file():
+        typer.echo("Run install.sh to migrate this installation to a managed release.", err=True)
+        raise typer.Exit(1)
+    # Replace the process so the old runtime's shared lease is released before cleanup.
+    prefix = bundle.parents[3]
+    script = bundle / "install.sh"
+    args = ["sh", str(script)]
+    if clean:
+        args.append("--clean")
+    os.execve("/bin/sh", args, {**os.environ, "MNEMO_INSTALL_PREFIX": str(prefix)})
 
 
 @app.command()

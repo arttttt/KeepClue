@@ -1,0 +1,68 @@
+"""Bundle a uv-managed interpreter and a locked, non-editable mnemo installation."""
+
+import platform
+import sys
+import sysconfig
+import tarfile
+from importlib.metadata import distribution
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def target(system: str, machine: str) -> str:
+    if system == "Darwin" and machine == "arm64":
+        return "macos-arm64"
+    if system == "Linux" and machine in ("aarch64", "arm64"):
+        return "linux-arm64"
+    if system == "Linux" and machine == "x86_64":
+        return "linux-x86_64"
+    raise ValueError(f"Unsupported platform: {system} {machine}")
+
+
+def include_file(info: tarfile.TarInfo) -> tarfile.TarInfo | None:
+    path = Path(info.name)
+    if "__pycache__" in path.parts or path.name in ("_virtualenv.pth", "_virtualenv.py"):
+        return None
+    if info.issym() and Path(info.linkname).is_absolute():
+        raise ValueError(f"Non-relocatable link: {info.name}")
+    return info
+
+
+def build() -> None:
+    runtime = Path(sys.base_prefix)
+    packages = Path(sysconfig.get_path("purelib"))
+    if sys.version_info[:2] != (3, 13) or sys.prefix == sys.base_prefix:
+        raise SystemExit("Build in a uv-managed Python 3.13 virtual environment")
+    if not (packages / "mnemo/adapters/cli/app.py").is_file():
+        raise SystemExit("Run uv sync --locked --no-editable before packaging")
+
+    name = target(platform.system(), platform.machine())
+    output = ROOT / "dist" / f"mnemo-{name}.tar.gz"
+    output.parent.mkdir(exist_ok=True)
+    library = Path("lib/python3.13")
+    with tarfile.open(output, "w:gz", compresslevel=5) as archive:
+        def add(source: Path, destination: Path) -> None:
+            archive.add(source, arcname=str(Path("mnemo") / destination), filter=include_file)
+
+        add(runtime / "bin/python3.13", Path("python/bin/python3.13"))
+        for item in (runtime / "lib").iterdir():
+            if item.name.startswith("libpython"):
+                add(item, Path("python/lib") / item.name)
+        for item in (runtime / library).iterdir():
+            if item.name != "site-packages":
+                add(item, Path("python") / library / item.name)
+        add(packages, Path("python") / library / "site-packages")
+        add(ROOT / "tools/bundle/sitecustomize.py", Path("python") / library / "sitecustomize.py")
+        add(ROOT / "tools/bundle/activate.py", Path("activate.py"))
+        add(ROOT / "install.sh", Path("install.sh"))
+        add(ROOT / "LICENSE", Path("LICENSE"))
+        for entry in distribution("mnemo").entry_points:
+            if entry.group == "console_scripts":
+                add(ROOT / "tools/bundle/launch.sh", Path("bin") / entry.name)
+    print(output)
+
+
+if __name__ == "__main__":
+    build()

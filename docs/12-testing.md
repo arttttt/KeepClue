@@ -19,7 +19,7 @@ tests/
 │   ├── test_domain.py
 │   └── test_use_cases.py
 └── integration/
-    ├── test_in_memory_repository.py   # persistence round-trip
+    ├── test_store_contract.py         # storage behavior and persistence
     ├── test_container.py              # composition root wires a working use case
     ├── test_cli.py                    # CLI commands end-to-end
     ├── test_mcp_server.py             # MCP tools registered + callable
@@ -36,14 +36,50 @@ tests/
 - **One behavior per test;** integration tests assert the adapter honors its port contract.
 - **Determinism:** the `hash` embedder is deterministic, so semantic‑ranking assertions are stable in CI.
 
-## Running
+## Running tests
+
+Run the tests for the changed behavior locally. For example, to check the MCP boundary:
 
 ```bash
-uv run pytest                 # unit + offline integration (default)
-uv run pytest tests/unit      # only unit
-uv run pytest -m heavy        # real-backend integration (downloads models)
+uv run --extra dev pytest tests/integration/test_mcp_server.py tests/integration/test_mcp_wire_contract.py
 ```
 
-## What "done" means per phase
-- A phase is not complete until its new domain/use‑case logic has unit tests and its new adapters have
-  integration tests (see [10-roadmap.md](10-roadmap.md) Definition of Done).
+The [tests workflow](../.github/workflows/tests.yml) runs the default suite on pull
+requests and pushes to `main`. Changes confined to Markdown, `docs/` and `LICENSE`
+are skipped. A manual run is also available. Each job installs locked dependencies
+with `uv sync --locked --extra dev` and runs `uv run --locked --extra dev pytest`.
+
+| Runner | Managed Python | Actions artifact |
+|---|---|---|
+| Ubuntu x86-64 | 3.10 | Source compatibility tests only |
+| Ubuntu 22.04 x86-64 | 3.13 | `mnemo-linux-x86_64` |
+| Ubuntu 22.04 ARM64 | 3.13 | `mnemo-linux-arm64` |
+| macOS 15 Apple Silicon | 3.13 | `mnemo-macos-arm64` |
+
+Each 3.13 job builds the native archive and exercises the installer in a temporary
+directory before uploading. The checks cover the version, native imports, MCP
+startup, checksum rejection, updates, cleanup and persistence of a test memory.
+Regular CI builds use `0.0.0.dev<run_id>`. The release workflow supplies a calendar
+version to the same jobs.
+
+To try a trusted build, download the matching artifact from the Actions run,
+unzip it and run `sh install.sh` in the extracted folder. Keep the script,
+`SHA256SUMS` and the archive together. To test alongside an existing installation
+without opening its store, use a temporary prefix and data directory.
+
+```sh
+(
+  set -e
+  trial=$(mktemp -d)
+  export MNEMO_INSTALL_PREFIX="$trial/local" MNEMO_DATA_DIR="$trial/data"
+  export MNEMO_SQLITE_PATH="$trial/data/memory.db" MNEMO_EMBEDDER=hash
+  sh install.sh
+  "$trial/local/bin/mnemo" version
+  "$trial/local/bin/mnemo" stats
+)
+```
+
+The default selection excludes `heavy` tests. Run a specific model test with
+`uv run --extra dev pytest -m heavy tests/integration/test_pplx_embedder.py`.
+This may download model weights. Retrieval evaluations under `tools/eval/` run
+separately. Use an isolated copy for experiments involving existing memories.

@@ -683,7 +683,7 @@ wheels = [
 
 [[package]]
 name = "mnemo"
-version = "0.4.9"
+version = "0.0.0.dev0"
 source = { editable = "." }
 dependencies = [
     { name = "anyio" },

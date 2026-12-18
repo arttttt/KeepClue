@@ -12,10 +12,9 @@ Notation: **MUST** — required for v1, **SHOULD** — desirable, **MAY** — op
 - **FR‑3 (MUST).** Scopes: `project` (local) and `global`. Isolation is **soft** — projects organize memory,
   they are not a search wall. (A `session` scope is deferred — post‑v1, cheap to add later.)
 - **FR‑3b (MUST).** Cross‑project search: retrieval can span all projects (`scope="all"`). The default scope
-  (current project + global) may also surface strongly‑relevant cross‑project hits, ranked lower and labeled.
-- **FR‑4 (SHOULD).** Dedup on write: drop **exact** duplicates only (hash of normalized content). Near‑similar
-  memories are **not** suppressed on write — search returns them; the background worker may merge/flag genuine
-  duplicates later (with context).
+  (named project plus global) excludes other projects.
+- **FR‑4 (SHOULD).** Check exact duplicates among active records in the same project or
+  global scope. Writers explicitly revise a topic by reusing its key.
 - **FR‑5 (MUST).** Deletion: `delete(ids)`, `delete_project(name)` — **hard**, available to both the agent
   and the CLI. Wiping everything (`purge()`) is **CLI‑only**, behind a confirmation prompt (too destructive
   for the agent surface). No soft‑delete/inactivation. (There is no per‑project `clear`; `delete_project` is the
@@ -29,38 +28,36 @@ Notation: **MUST** — required for v1, **SHOULD** — desirable, **MAY** — op
 
 ### Sessions and context
 - **FR‑10 (MUST).** Session tracking: stamp every memory with the `session_id` of the run that wrote it
-  (provenance / grouping / a coherent set for consolidation). Identity is per connection; concurrent runs in
+  (provenance and grouping). Identity is per connection; concurrent runs in
   one project get distinct sessions. No "resume" hook and no `session_recap`.
-- **FR‑11 (opt‑in).** `recall(query, project)` — a local LLM synthesizes a grounded answer from the project's
-  memories (only those memories; refuses when none are relevant). The *write* path stays LLM‑free; `recall` is
-  the one opt‑in LLM read tool, disableable with `MNEMO_GENERATOR=off`. A background‑precomputed digest is
-  post‑MVP (see [roadmap/post-mvp.md](roadmap/post-mvp.md)). See [05-mcp-api.md](05-mcp-api.md).
+- **FR‑11 (opt‑in).** `recall(query, project, force=True)` synthesizes an answer locally from
+  retrieved memories. See [MCP API](05-mcp-api.md).
 - **FR‑12 (MAY).** Tasks linked to memories.
 
 ### Rules
 - **FR‑13 (SHOULD).** Per‑project and global rules (`rule`), retrievable by `search` (`type=rule`).
 
 ### Background processing
-- **FR‑14 (SHOULD).** Periodic consolidation by a **staged pipeline** of small models — a reranker (dedup‑routing), an NLI model (contradiction flags), and an LLM (merge/summarize); see [08-consolidation.md](08-consolidation.md).
-- **FR‑15 (MUST).** Consolidation is NOT on the write hot path and does NOT block agents.
+- **FR‑14 (withdrawn).** [Background consolidation](08-consolidation.md) was rejected.
+- **FR‑15 (MUST).** A stored memory is searchable by text while its vector is pending.
 
 ### Integration
 - **FR‑16 (MUST).** Connect via MCP to Claude Code / Cursor / Windsurf / any MCP client.
-- **FR‑17 (SHOULD).** A CLI for debugging (`mnemo search/store/stats/consolidate`).
+- **FR‑17 (SHOULD).** A CLI for debugging (`mnemo search/store/stats`).
 
 ### API simplicity
 - **FR‑18 (MUST).** Minimal, obvious agent‑facing API **driven by real tasks — not a fixed number of tools**.
   Prefer behavior via parameters (type/scope/filters) over a tool per type or per operation; add a tool only
-  when a real task needs it (e.g. `remember`, `search`, deletion, and later `recall` / a revision affordance). Minimal ≠ exactly two.
-- **FR‑19 (MUST).** Operational commands (`stats`, `consolidate`, `doctor`, export/import) live in the CLI,
+  when a real task needs it (e.g. `remember`, `search`, deletion, and `recall`). Minimal ≠ exactly two.
+- **FR‑19 (MUST).** Operational commands (`stats`, `reindex`, `purge`) live in the CLI,
   NOT in the agent‑facing MCP surface.
 
 ## Non‑functional requirements
 
 ### Privacy / locality
-- **NFR‑1 (MUST).** Zero outbound network calls at runtime (except a one‑time model weights download at install).
-- **NFR‑2 (MUST).** Embeddings, the cross‑encoders (reranker/NLI) and the LLM run locally only (ONNX / sentence‑transformers / llama.cpp / Ollama). No cloud API keys.
-- **NFR‑3 (SHOULD).** Air‑gapped mode: everything works without internet after the initial install.
+- **NFR‑1 (MUST).** Cache model weights on first use and keep memory content local.
+- **NFR‑2 (MUST).** Run embedding, reranking and generation locally.
+- **NFR‑3 (SHOULD).** Support offline operation once required weights are cached.
 - **NFR‑4 (MUST).** No telemetry.
 
 ### Lifecycle / resources (see [07-lifecycle-and-ram.md](07-lifecycle-and-ram.md))
@@ -73,20 +70,20 @@ Notation: **MUST** — required for v1, **SHOULD** — desirable, **MAY** — op
   service leaves ~0 resident when **no** agent is connected; while an agent works, its connector (tens of MB, in
   the agent's own process tree) lives with it. No hard ceiling — once local LLMs run they dominate the machine;
   mnemo's job is to add the minimum, not to hit a number.
-- **NFR‑9 (MUST).** The consolidation models are loaded only for the consolidation window, then unloaded (the cross‑encoders are cheap; the LLM is the heavy, transient part).
+- **NFR‑9 (MUST).** Load the generator on demand for recall and release it afterwards.
 - **NFR‑10 (MUST).** Correct on a 16 GB machine, including when the coding agent itself runs alongside.
 
 ### Concurrency
 - **NFR‑11 (MUST).** Correct simultaneous operation of 10+ agents against the shared service.
-- **NFR‑12 (MUST).** Writes are cheap: embedding + upsert, no LLM. Concurrency is resolved inside one process.
+- **NFR‑12 (MUST).** Writes are cheap: insert and schedule embedding. Concurrency is resolved inside one process.
 - **NFR‑13 (SHOULD).** No lost writes under races (internal queue/lock, no "database is locked").
 
 ### Performance
-- **NFR‑14 (SHOULD).** `store_*` latency (hot path) — tens of ms (embedding a short text on CPU).
+- **NFR‑14 (SHOULD).** Target tens of milliseconds for MCP writes with deferred embedding.
 - **NFR‑15 (SHOULD).** `search` latency — < ~200 ms at typical volume (tens to hundreds of thousands of records).
 
 ### Operations
-- **NFR‑16 (SHOULD).** Install in 1–2 commands (`uvx` / `pipx` / `npx`), no manual DB setup.
+- **NFR‑16 (SHOULD).** Install prebuilt releases with a shell command. Updates and optional cleanup preserve stored memories, models and client configuration.
 - **NFR‑17 (SHOULD).** Data in a single directory (`~/.mnemo/`), easy to back up / move / delete.
 - **NFR‑18 (MAY).** Export/import of memory (portability, no lock‑in).
 
@@ -121,7 +118,7 @@ Notation: **MUST** — required for v1, **SHOULD** — desirable, **MAY** — op
 
 1. **No LLM on the write path.**
 2. **No always‑on daemon / no Docker.** Embedded store + on‑demand service.
-3. **Small model only** (≤4–8B), and even that one runs transiently, in the background.
+3. **Small model only** (≤4–8B), and even that one runs transiently, during recall.
 4. **16 GB is the target bar**, not "32 GB + GPU recommended".
 5. **Minimal, clear agent API** + **soft project isolation** with first‑class cross‑project search.
 6. **Extra models are opt‑in.** Default = embedder + (optional) one generator; any additional small model

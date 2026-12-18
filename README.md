@@ -8,13 +8,10 @@ A persistent memory layer for AI coding agents (Claude Code, Cursor, Windsurf, a
 remembers decisions, bugs, progress, and rules across sessions, so you don't re‑explain your project
 every time.
 
-- **local‑first** — the embedder and the optional `recall` model run on your machine; external model
-  providers are a possible option, not a requirement;
-- **deterministic** — a write is a local embedding + insert, with no LLM in the loop. mnemo never runs
-  a model over your memories to extract, merge, or summarize them, and nothing rewrites them in the
-  background; a stored memory changes only on an explicit `supersede` / `topic_key` signal;
-- **on‑demand** — nothing runs in the background; the shared service starts under load and exits after
-  an idle grace period;
+- **local-first** — your memories, embeddings and optional answer generation stay on your machine.
+  Model weights download on first use.
+- **deterministic revisions** — reuse a topic key to update an earlier entry. Its history stays available.
+- **on-demand** — connectors share one service that exits after an idle grace period.
 - **no Docker, no external DB** — the whole store is one process over SQLite + `sqlite-vec` + FTS5;
 - **typed & project‑scoped** — `decision / progress / rule / learning / research / working-notes`,
   scoped per project, with first‑class cross‑project search on request (`scope=all`);
@@ -24,22 +21,38 @@ every time.
 
 ## How writes work
 
-A write is a local embedding + insert — no LLM on the path. Many memory tools run an LLM on every
-write to extract or summarize what was said, and some keep rewriting it in the background; mnemo
-doesn't, so what you store is what you get back. The only LLM in the system is the opt‑in `recall`
-read tool: it loads a small model on demand to synthesize an answer over retrieved memories, then
-unloads it, and it never changes what's stored (`recall` is gated behind an explicit `force` flag).
+The service commits the memory and its full-text index first. Workers compute the vector
+locally, so the text is searchable while the vector is pending. The CLI embeds inline.
+Reusing a topic key preserves the previous version for inspection with `get`.
+The experimental MCP `recall` tool uses a local generator only when called with `force=true`.
 
 ## Retrieval quality
 
-Retrieval is tested in‑repo (`tools/eval/`) against public benchmarks (LoCoMo, LongMemEval) and a
-real project‑fact set, where it compares favorably with other open‑source memory servers on Recall@k
-and abstention.
+[Evaluation tools](tools/README.md) cover LoCoMo, LongMemEval and project-specific retrieval.
 
 ## Install & use
 
-mnemo runs on macOS and Linux, under Python 3.10+ whose `sqlite3` can load SQLite extensions: the
-macOS system Python, the python.org installer for macOS and pyenv's default build cannot.
+On Apple Silicon or Linux (x86-64 or ARM64 with glibc), install the latest
+[release](https://github.com/arttttt/mnemo/releases) with one command.
 
-See [docs/13-usage.md](docs/13-usage.md) for install, the CLI, and one‑command MCP client setup
-(`mnemo setup`). The full tool surface is in [docs/05-mcp-api.md](docs/05-mcp-api.md).
+```sh
+curl -fsSL https://github.com/arttttt/mnemo/releases/latest/download/install.sh | sh
+```
+
+From a checkout, run `./install.sh`. To try a [CI build](docs/12-testing.md)
+before release, unzip its artifact and run `sh install.sh` inside it. The archive
+includes Python and native dependencies. Model weights download on first use.
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+mnemo version
+mnemo setup --dry-run
+mnemo setup
+```
+
+Update with `mnemo update`. Use `mnemo update --clean` to remove unused managed
+builds. Both preserve memory, cached models and client settings.
+
+See [installation and updates](docs/13-usage.md) for requirements, migration from
+a checkout and CLI examples. See the [MCP reference](docs/05-mcp-api.md) for tool
+arguments and results.

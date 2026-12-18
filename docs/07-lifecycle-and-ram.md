@@ -1,18 +1,9 @@
 # 07 — Lifecycle (on‑demand) and RAM budget
 
-The key non‑functional requirement: **nothing runs in the background**. The service exists only
-while ≥1 agent is working; after the last one, it shuts down after a grace period. The heavy model is transient.
-
-## Desired behavior
-
-```
-first agent starts               → service spins up
-agents working (1..N)            → service alive, serving all
-last agent disconnects           → a grace timer starts (default 5 min)
-   ├─ a new agent arrives in time → timer reset, service stays
-   └─ nobody arrives              → service persists state and exits. RAM ~0.
-background consolidation         → separately loads the generator and unloads it
-```
+The first connector starts the service. When the last connector exits, the service
+waits five minutes by default. A new connection during this interval resets the timer.
+The service drains pending embedding work for a bounded time before shutdown. The next
+start picks up rows that still need vectors.
 
 ## How on‑demand works
 
@@ -54,7 +45,7 @@ the heavy parts load **once** in the shared service, with thin connectors — ne
 |---|---|---|
 | **No agent connected** (after grace) | nothing — the service has exited | **~0** |
 | **N agents, no generator** | one shared service `S` + one thin connector `c` per agent | **`S + c·N`** |
-| **Consolidation window** | + reranker + NLI (cheap) + the generator (transient) | **+ ~2–3 GB** (then freed) |
+| **Recall with generation** | Generator loaded for the request | Depends on weights and context length |
 
 Measured on real hardware (single‑user): with the chosen **pplx int8** embedder, **service `S` ≈ 1.2 GB**
 (Python runtime + embedded SQLite store + the loaded embedder ~1.1 GB), **connector `c` ≈ 40 MB** (Python +
@@ -71,10 +62,6 @@ So `MNEMO_EMBED_WORKERS` is the one knob for parallelism **and** RAM — set it 
 all instances are busy a `search` simply waits for a free one (about one encode). The reranker and generator
 are single‑instance pools (recall is single‑threaded).
 
-The number is a guide, not a ceiling: once a **local model for the coding agent itself** runs, it is the main
-consumer and the machine is in the GBs regardless — mnemo's job is just to stay the minimum, and we schedule
-consolidation for machine‑idle.
-
 ## Settings (env / config)
 ```
 MNEMO_PORT=8765
@@ -82,20 +69,22 @@ MNEMO_DATA_DIR=~/.mnemo/data
 MNEMO_IDLE_GRACE_SECONDS=300        # grace before shutdown after the last connector leaves
 MNEMO_IDLE_CHECK_INTERVAL_SECONDS=5 # how often the service sweeps for live connectors
 MNEMO_EMBEDDER=pplx                  # default (pplx-embed-v1-0.6b int8); hash for model-free tests
-MNEMO_MODELS_DIR=~/.mnemo/models     # where models are cached (pplx -> ~/.mnemo/models/pplx)
+MNEMO_MODELS_DIR=~/.mnemo/models     # model cache
 MNEMO_EMBED_MAX_TOKENS=2048          # embedder window cap; over it a memory is rejected (split it)
 MNEMO_EMBED_WORKERS=1                # embed worker threads = embedder instance-pool size = max parallel encodes (the RAM knob)
-# Recall synthesis (now) + consolidation (Phase 3) generator — multilingual; see 06-models.md, 08-consolidation.md.
-MNEMO_RERANKER=gpustack/bge-reranker-v2-m3-GGUF  # default: bge-reranker-v2-m3 Q8 GGUF on llama.cpp/Metal (the A/B winner); GGUF/ONNX repo/path, or "off"
+MNEMO_SERVICE_READY_TIMEOUT=120
+MNEMO_EMBED_QUEUE_MAX=256
+MNEMO_EMBED_MAX_RETRIES=3
+MNEMO_EMBED_DRAIN_TIMEOUT=30
+MNEMO_RERANKER=off
+MNEMO_RERANK_TOP_K=20
 MNEMO_RERANKER_FILE=*Q8_0.gguf              # GGUF glob in the repo
 MNEMO_RERANKER_REVISION=<commit>            # optional override; the default bge is pinned in code, custom HF repos require this
-MNEMO_NLI=<model>                           # contradiction NLI (cross-encoder); not yet chosen (Phase 3)
 MNEMO_GENERATOR=unsloth/gemma-4-E2B-it-qat-GGUF  # synthesis generator GGUF repo/path, or "off"
 MNEMO_GENERATOR_REVISION=<commit>            # optional override; default Gemma is pinned in code, custom HF repos require this
 MNEMO_GENERATOR_FILE=*UD-Q4_K_XL.gguf       # GGUF glob in the repo (QAT, near-lossless Q4)
 MNEMO_GENERATOR_CONTEXT=65536               # generator n_ctx (holds the recall bundle + answer)
 MNEMO_GENERATOR_MAX_TOKENS=2048             # synthesis output token cap
-MNEMO_MAX_MEMORY_TOKENS=512                 # per-memory content cap (stricter of this and the embedder window)
-MNEMO_GENERATOR_ENGINE=llama.cpp            # llama.cpp | ollama
-MNEMO_CONSOLIDATE_EVERY=50                  # new records before a consolidation trigger (Phase 3)
 ```
+
+[Memory size limits](04-data-model.md#memory-size--atomicity) also apply to writes.

@@ -13,14 +13,10 @@ real task needs it. An agent should learn the surface in seconds.
 > hits, `recall` returns a written answer. Below, `recall` always means sense (2).
 
 ### `recall(query, project, force?) -> {project, summary, sources}` — opt‑in LLM synthesis
-The one read tool that runs an LLM. It retrieves the memories most relevant to `query` (the same hybrid
-retrieval as `search`), then a local generator writes a concise answer using **only** those memories — replying
-exactly "No relevant memories found." when none are relevant (never outside knowledge). Returns the synthesized
-`summary` plus lightweight `sources` — `{id, type}` for each memory the answer drew on, **not** their content,
-so the answer stays light on the caller's context. Unlike `search` (ranked hits) it returns a written answer. The
-write path stays LLM‑free; `recall` is the single opt‑in LLM read tool, and the generator is **transient** (loaded
-on demand, unloaded after). Disable synthesis entirely with `MNEMO_GENERATOR=off`.
-- **Experimental — `force` gate.** Because the answer is LLM‑generated it can be wrong, so `recall` is gated: `force` defaults to `false` and the call is **rejected** with a warning until you pass `force=true` to acknowledge it. Prefer `search`/`browse` for verbatim memories. The gate lives in the MCP tool and fires before any model loads.
+Call with `force=True` to acknowledge that the experimental answer may be wrong.
+The service retrieves relevant memories and asks a local generator to synthesize an
+answer. `sources` lists the retrieved evidence by ID and type. Use `get` to inspect
+the records. Set `MNEMO_GENERATOR=off` to disable synthesis.
 
 ### `remember(content, type?, project?, scope?, related_files?, tags?, topic_key?) -> {id, status, replaced?}`
 The single write tool. No LLM on this path. (`importance` is **post‑MVP** — not a parameter yet.)
@@ -63,6 +59,7 @@ search("changes", scope="all", created_after="2026-06-01")      # created at/aft
 - Filters (all optional): `type` (one type), `tags` (memory must carry **all** of them), `related_files`
   (references **any** of them), `created_after` (created at/after an ISO‑8601 date or datetime).
 - Project scope is a **hard filter** (the named project + `global`); other projects are excluded from the default scope. Cross‑project search is the explicit `scope="all"` (see [04-data-model.md](04-data-model.md)).
+- The default limit is 10 hits. Accepted values range from 1 to 20.
 - Hits come in **rank order** (the list order is the ranking); there is **no relevance score** — the underlying
   RRF value is opaque and easily misread as a confidence, so it stays internal. Read the hit content to judge it.
 - Hits carry `topic_key` (dereference a hit with `get`, or evolve it with `remember(topic_key=…)`) but **no
@@ -75,13 +72,13 @@ when a semantic query would only bias the order ("all `type=decision` in this pr
 `feedback`"). Same filters and scoping rules as `search` (a `project` is required for `scope="project"`).
 ```python
 browse(project="checkout-api")                       # newest memories in the project + global
-browse(project="checkout-api", type="decision")      # all decisions, newest first
+browse(project="checkout-api", type="decision")      # recent decisions, newest first
 browse(scope="all", tags=["feedback"])               # a category across every project
 ```
 - No `query`, no ranking: hits are ordered by recency, so there is **no `score`**. Browse lists **active** memories
   only; to reach a superseded version, dereference it with `get` (by `id`, or a `topic_key`'s chain).
-- `BrowseHit = {id, type, scope, project, content, related_files, created_at, topic_key, status}` — `MemoryHit` plus
-  `topic_key`/`status`; neither carries a relevance score.
+- `BrowseHit` adds `status` to the fields in `MemoryHit`. The default limit is 10
+  and the maximum is 100. Project and global records share that limit.
 
 ### `get(id? | topic_key?, project?, scope?, chain_limit?, chain_after?) -> GetMemory`
 Dereference **one** memory exactly — by global `id` or by `topic_key` — and get its **supersede chain** (version
@@ -163,22 +160,17 @@ put every result in front of the model twice, and elsewhere the copy was about h
 Claude Code and Codex read the structured content; OpenCode and Kimi Code read it when no text is sent. A failed
 call is still a text result with `isError: true`.
 
-## Operational — CLI (not agent‑facing MCP tools)
-Kept off the agent surface:
-```
-mnemo stats [--project P]            # total + pending (awaiting a vector) + counts by type
-mnemo reindex [--dry-run]            # re-embed all memories; restarts the shared service
-mnemo consolidate [--project P]      # run background consolidation now (Phase 3)
-mnemo doctor                         # health: store/embedder/disk/warnings
-mnemo export / import                # portability (Phase 4)
-mnemo purge [--yes]                  # delete EVERYTHING: memories + project registry (prompts to confirm; CLI-only)
-```
-(`delete` / `delete-project`, and the project tools `create-project` / `update-project` / `list-projects`, are also available as CLI commands.)
+## Operational CLI commands
 
-## Design notes
-- One write verb, **four** read verbs (`search` by meaning, `browse` by filter, `get` by exact id/topic_key, `recall` for an LLM‑synthesized answer), plus deletion — type/scope/filters are parameters. The read split is by **mode** (semantic / filter‑survey / exact‑dereference / synthesis), not one tool per entity.
-- Projects are **registered first‑class entities** (`create_project`/`update_project`/`list_projects`/`delete_project`); writing to or reading an unknown project is a hard error with near‑match suggestions, so a typo can't create a phantom project. `delete_project` deletes the project and its memories in one DB cascade.
-- `search` defaults to **hybrid** (dense + lexical) so exact matches (function names, error codes) aren't missed.
-- `remember` is fast and idempotent by `hash` / `topic_key`.
-- Cross‑project search is a `scope="all"` flag, not a separate tool.
-- Background consolidation is automatic; `mnemo consolidate` is only for manual runs/debugging.
+| Command | Purpose |
+|---|---|
+| `mnemo version` | Read the installed distribution version |
+| `mnemo update [--clean]` | Install the latest release and optionally remove unused managed builds |
+| `mnemo stats` | Count memories by type and report pending vectors |
+| `mnemo reindex --dry-run` | Preview a rebuild of embeddings |
+| `mnemo reindex` | Rebuild vectors and stop the shared service so connectors can restart it |
+| `mnemo setup --dry-run` | Preview client configuration |
+| `mnemo purge` | Delete all memories and projects after confirmation (`--yes` skips the prompt) |
+
+See [CLI usage](13-usage.md) for examples. The CLI calls the write operation `store`
+and spells project commands with hyphens, for example `create-project`.

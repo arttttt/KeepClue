@@ -1,104 +1,92 @@
-# 13 — Build, install, use, update
+# 13 — Install, use and update mnemo
 
-A practical flow for running and testing mnemo. `uv` is the primary path; plain `pip`/`venv` works too.
+## Install a release
 
-## Quick commands — `dev.sh`
+Use the latest [GitHub release](https://github.com/arttttt/mnemo/releases)
+on Apple Silicon or Linux with glibc (x86-64 or ARM64). The installer uses a
+POSIX shell, curl, tar, awk and either sha256sum or shasum. Each archive
+includes Python 3.13, the CLI, MCP connector, service and native dependencies.
+Model weights download on first use and stay under `~/.mnemo/models` by default.
 
-Run the helper from the repo and pick from the menu:
+```sh
+curl -fsSL https://github.com/arttttt/mnemo/releases/latest/download/install.sh | sh
+```
+
+From a repository checkout run `./install.sh` for the same result. For a specific
+version use the command in its release notes. An unzipped [CI artifact](12-testing.md)
+has everything for an offline install. Run `sh install.sh` beside its `SHA256SUMS`
+and `.tar.gz` files. An explicit `MNEMO_RELEASE_URL` overrides both sources and
+must point to a directory containing those files.
+
+The default prefix is `~/.local`. To change it, set `MNEMO_INSTALL_PREFIX` to an
+absolute path before installing. Put the prefix's `bin` directory on your PATH
+in your shell profile. For the default prefix, try the following in a terminal.
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+mnemo version
+mnemo setup --dry-run
+mnemo setup
+```
+
+## Update and clean up
+
+```sh
+mnemo update
+mnemo update --clean
+```
+
+Choose the second command to remove unused managed versions after a successful
+update. The same option works with `./install.sh --clean` and `curl ... | sh -s -- --clean`.
+The installer verifies SHA-256, tests the new build on temporary storage, then
+switches all three commands together through `~/.local/share/mnemo/current`.
+It leaves client configuration, the database and model caches in place.
+
+Old processes can finish using their original runtime. Close the connected MCP
+clients and let the old service exit after its idle grace period (five minutes
+by default). Reconnect to load the new version. Run `mnemo update --clean`
+again to remove versions that were still running during the first cleanup.
+
+## Migrate from a checkout
+
+1. Close client sessions. For an old development checkout, `./dev.sh stop` there
+   stops the service. Deactivate the development environment.
+2. Run `./install.sh` or the release command above. If an existing tool owns a
+   command in the target directory, the installer stops. Move that tool aside
+   or choose another prefix. Cleanup leaves source checkouts and unrelated tools alone.
+3. Check `mnemo version` and `command -v mnemo-mcp`. In each client, replace the
+   old `uv run --directory ... mnemo-mcp` command and arguments with the stable
+   path to `mnemo-mcp` from the new prefix. Preserve any custom environment
+   variables, especially storage paths. Preview automatic setup with
+   `mnemo setup --dry-run`.
+4. Reopen the clients. The default store remains under `~/.mnemo/data`.
+   Future updates keep the same executable paths.
+
+## Use the CLI
+
+For a model-free example use a temporary store. Keep the environment settings
+inside the subshell so the example stays separate from your regular memory.
 
 ```bash
-./dev.sh
-```
-```
-  1) install        create .venv + editable install (dev + embed)
-  2) update         git pull + reinstall + run tests
-  3) test           run the test suite (offline)
-  4) test (heavy)   real-embedder tests (downloads model)
-  5) demo           quick offline CLI demo
-  6) mcp            print the Claude Code MCP add command
-  7) clean          remove .venv, caches, build artifacts
-  8) purge-data     delete the memory data dir (destructive)
-  0) quit
-```
-
-(For scripting/CI you can also pass a choice directly, e.g. `./dev.sh test -m heavy`.)
-The sections below explain the same steps manually (and the `pip` alternative).
-
-## Prerequisites
-
-- **macOS or Linux.** CI tests both. Windows is not supported: the service and the connector use
-  Unix-only modules (`fcntl`, `resource`) and signals.
-- **Python 3.10+ whose `sqlite3` can load SQLite extensions** (CI runs 3.10 and 3.13). mnemo keeps its
-  vectors in sqlite-vec, an SQLite extension, and Python can load one only when it was built with
-  `--enable-loadable-sqlite-extensions`.
-  - Can: the Python builds uv installs, Homebrew's, conda-forge's, and the packages of Debian and Ubuntu,
-    Fedora, Arch and Alpine.
-  - Cannot: the macOS system Python (`/usr/bin/python3`, which is also only 3.9), the python.org installer
-    for macOS, and pyenv's default build.
-  - To check an interpreter:
-    `python3 -c "import sqlite3; sqlite3.connect(':memory:').enable_load_extension(True); print('ok')"`
-    prints `ok`, or fails with an AttributeError. On such a Python mnemo installs, then stops when it
-    opens the store, with an error that names the interpreter. An MCP client shows only that the
-    service exited; the error is in `~/.mnemo/run/service.log`.
-- **[uv](https://docs.astral.sh/uv/)** — effectively required, not just convenient: it provides a
-  suitable interpreter. Note that uv takes a Python 3.10+ already on the machine before it downloads its
-  own; if that one cannot load extensions, ask for uv's own with `uv venv --managed-python`. With plain
-  `pip`/`venv` you must first install a suitable Python yourself.
-- The default install includes the runtime for the pplx embedder and recall generator. Model weights are
-  fetched once into `~/.mnemo/models`, then loaded cache-first without a network round-trip.
-
-## 1. Get the code
-
-```bash
-git clone https://github.com/arttttt/mnemo.git
-cd mnemo
+(
+  set -e
+  export MNEMO_EMBEDDER=hash
+  MNEMO_DATA_DIR="$(mktemp -d)"
+  export MNEMO_DATA_DIR
+  export MNEMO_SQLITE_PATH="$MNEMO_DATA_DIR/memory.db"
+  mnemo create-project checkout-api
+  mnemo store "Use HTTP-only cookies for refresh tokens" --type decision --project checkout-api --topic-key auth/jwt-model
+  mnemo store "Confirm destructive operations" --type rule --scope global
+  mnemo search "refresh tokens" --project checkout-api
+  mnemo browse --type rule --project checkout-api
+  mnemo get --topic-key auth/jwt-model --project checkout-api --json
+  mnemo stats
+)
 ```
 
-## 2. Build & install (dev)
-
-**uv:**
-```bash
-uv venv                          # create .venv
-uv pip install -e ".[dev]"       # default pplx + recall runtimes, plus pytest
-```
-
-**pip:**
-```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-```
-
-Editable install (`-e`) means code changes take effect immediately — no reinstall after a `git pull`.
-
-## 3. Run the tests
-
-```bash
-uv run pytest                    # unit + offline integration (in‑memory + SQLite backends)
-uv run pytest tests/unit         # only unit
-uv run pytest -m heavy           # real model integration tests (downloads weights)
-```
-
-Covered: unit (domain, use cases, rank fusion) + integration (store contract on in‑memory and SQLite,
-DI container, CLI, MCP, migration). Offline and fast by default — the `hash` embedder is used so nothing is
-downloaded, and the SQLite backend runs offline (`sqlite-vec` is a small extension). The real‑embedder and the
-legacy LanceDB tests are marked `heavy` and skipped unless requested.
-
-## 4. Use it — CLI
-
-The default embedder is `pplx`; its runtime is part of the normal install. For a quick model-free check,
-set the `hash` embedder.
-
-```bash
-export MNEMO_EMBEDDER=hash        # offline; drop this once you installed .[embed]
-
-uv run mnemo store "Use JWT with refresh rotation; httpOnly cookies" --type decision --project checkout-api
-uv run mnemo store "Always confirm destructive DB operations" --type rule --scope global
-uv run mnemo search "how is auth done" --project checkout-api     # current project + global
-uv run mnemo search "destructive operations" --scope all          # cross-project
-uv run mnemo stats
-```
-
-(If the venv is activated, drop the `uv run` prefix: `mnemo store ...`.)
+With a development install, activate the environment first using `source .venv/bin/activate`.
+The hash embedder exercises the CLI without downloading weights. Use the default
+`pplx` model for semantic retrieval.
 
 #### Output: human by default, `--json` for agents/scripts
 
@@ -114,12 +102,14 @@ mnemo get --topic-key auth/jwt-model --project checkout-api --json
 mnemo stats --json
 ```
 
-`--json` works on every command (including `version` and `setup`). Under `--json`, `setup`
+All commands except the installer command `update` support `--json`. Under `--json`, `setup`
 is non-interactive: name a client or pass `--all` to wire and get the result as JSON;
 with neither, it reports the detected clients instead of prompting. Errors stay the same
 in both modes — a clean message on stderr and a non-zero exit code.
 
-All state lives in **one directory** — back up / move / wipe by copying or deleting it.
+The default store, cached weights and runtime files live in separate directories under
+`~/.mnemo/`. The SQLite path can be overridden independently. Run experiments against
+an isolated snapshot and account for committed changes in the write-ahead log.
 
 ### Config (environment variables)
 
@@ -128,10 +118,10 @@ All state lives in **one directory** — back up / move / wipe by copying or del
 | `MNEMO_DATA_DIR` | `~/.mnemo/data` | data directory |
 | `MNEMO_SQLITE_PATH` | `<data>/memory.db` | SQLite store file (SQLite + `sqlite-vec` + FTS5 — the store) |
 | `MNEMO_EMBEDDER` | `pplx` | `pplx` (default, pplx-embed-v1-0.6b int8) · `hash` (model-free tests) |
-| `MNEMO_MODELS_DIR` | `~/.mnemo/models` | model cache (pplx → `~/.mnemo/models/pplx`) |
-| `MNEMO_EMBED_MAX_TOKENS` | `2048` | embedder window cap; over it a memory is rejected (split it) |
+| `MNEMO_MODELS_DIR` | `~/.mnemo/models` | local model cache |
+| `MNEMO_EMBED_MAX_TOKENS` | `2048` | encoder window, subject to the 128-token rule cap and 512-token cap for other types |
 
-## 5. Use it — MCP (one-command setup)
+## Connect MCP clients
 
 `mnemo setup` wires a client to the connector for you — no hand-editing JSON. It resolves the right
 launch command (an absolute `mnemo-mcp`, or `uv run --directory <repo> mnemo-mcp` from a checkout) and
@@ -190,28 +180,40 @@ claude mcp add --scope user mnemo -- uv run --directory /ABS/PATH/to/mnemo mnemo
 > [07-lifecycle-and-ram.md](07-lifecycle-and-ram.md). No manual start/stop needed (`./dev.sh stop` remains as a
 > manual override).
 
-## 6. Update (later)
+## Development from source
+
+Install [uv](https://docs.astral.sh/uv/) and a C++ toolchain for
+`llama-cpp-python`. Development requires Python 3.10+ with loadable SQLite
+extensions. The command below selects a compatible managed Python.
+
+Use a feature branch based on `main`. Source installs report `0.0.0.dev0`.
+Release builds receive their version in a temporary checkout.
 
 ```bash
+git clone https://github.com/arttttt/mnemo.git
 cd mnemo
-git checkout main
-git pull
-uv pip install -e ".[dev]"         # only needed when dependencies changed
-uv run pytest                       # sanity check
+uv sync --managed-python --python 3.13 --locked --extra dev
+source .venv/bin/activate
+mnemo version
 ```
 
-- Code updates apply on `git pull` (editable install) — reinstall only when deps change.
-- Global tool install: `uv tool install --force --from . mnemo` after pulling.
+The optional `./dev.sh` helper provides a menu. `./dev.sh install` creates an
+editable environment. Pull changes separately, then run `./dev.sh update` to
+reinstall dependencies and stop the old service. Reconnect clients to load new code.
+See [testing](12-testing.md) for targeted tests and the CI matrix.
 
-## 7. Contributing flow (gitflow: feature → main)
+## Publish a release
 
-```bash
-git checkout main && git pull
-git checkout -b feature/<short-name>
-# ... code + unit/integration tests ...
-uv run pytest
-git push -u origin feature/<short-name>
-# open a PR into main; merge when green
-```
+Under **Actions → Release → Run workflow**, select a branch. Leave **Publish**
+off to build and test without creating a tag. To publish, select `main` and
+enable **Publish**. The [release workflow](../.github/workflows/release.yml)
+selects one UTC date for the selected commit. The first release uses
+`YYYY.MM.DD`. Further releases that day use one more than the highest suffix,
+starting with `.1`. Existing tags from the previous version scheme are ignored.
+Python normalizes leading zeros, so tag `2027.01.02.1` corresponds to CLI
+version `2027.1.2.1`.
 
-No `develop` branch — feature branches target `main` directly.
+The [CI jobs](12-testing.md) stamp the package and lock file in temporary
+checkouts. After all checks pass, the publish job compares the installers,
+verifies the three archives and attaches those exact files, `SHA256SUMS`
+and `install.sh` to the GitHub release. The tag targets the tested commit.
