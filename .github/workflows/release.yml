@@ -2,11 +2,6 @@ name: Release
 
 on:
   workflow_dispatch:
-    inputs:
-      publish:
-        description: Publish to GitHub Releases after verification (main only)
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -22,9 +17,9 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
     steps:
       - name: Only publish from main
-        if: inputs.publish && github.ref != 'refs/heads/main'
+        if: github.ref != 'refs/heads/main'
         run: |
-          echo "::error::Select main or disable publication."
+          echo "::error::Run Release from main. For build-only runs, use the tests workflow."
           exit 1
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -48,7 +43,7 @@ jobs:
 
   publish:
     needs: [version, builds]
-    if: inputs.publish && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

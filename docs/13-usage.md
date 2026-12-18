@@ -204,10 +204,12 @@ See [testing](12-testing.md) for targeted tests and the CI matrix.
 
 ## Publish a release
 
-Under **Actions → Release → Run workflow**, select a branch. Leave **Publish**
-off to build and test without creating a tag. To publish, select `main` and
-enable **Publish**. The [release workflow](../.github/workflows/release.yml)
-selects one UTC date for the selected commit. The first release uses
+Under **Actions → Release → Run workflow**, select `main` and run the workflow.
+Once all checks pass, it publishes a GitHub Release automatically. For builds
+without publication, run [tests](../.github/workflows/tests.yml) instead.
+
+The [release workflow](../.github/workflows/release.yml) selects one UTC date
+for the selected commit. The first release uses
 `YYYY.MM.DD`. Further releases that day use one more than the highest suffix,
 starting with `.1`. Existing tags from the previous version scheme are ignored.
 Python normalizes leading zeros, so tag `2027.01.02.1` corresponds to CLI
