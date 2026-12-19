@@ -13,13 +13,13 @@ embedded embedder. Agents connect to it through thin shims. The optional generat
 └──────┬──────┘  └──────┬──────┘         └──────┬──────┘
        │ MCP            │ MCP                   │ MCP
    ┌───▼────┐       ┌───▼────┐              ┌───▼────┐
-   │mnemo-  │       │mnemo-  │     ...      │mnemo-  │   ← thin stdio proxies (~40 MB each,
-   │ mcp    │       │ mcp    │              │ mcp    │      no embedder/store)
+   │keepclue│       │keepclue│     ...      │keepclue│   ← thin stdio proxies (~40 MB each,
+   │  -mcp  │       │  -mcp  │              │  -mcp  │      no embedder/store)
    └───┬────┘       └───┬────┘              └───┬────┘
        └────────────────┼───────────────────────┘
                         │ HTTP/streamable‑http (localhost)
               ┌─────────▼──────────────────────────────┐
-              │        mnemo service (ONE process)      │  ← starts on demand,
+              │      KeepClue service (ONE process)     │  ← starts on demand,
               │  ┌───────────────┐  ┌────────────────┐  │     exits on grace timer
               │  │  MCP router    │  │ FIFO tool lock │  │
               │  │  (MCPServer)   │  │ and scheduler  │  │
@@ -33,15 +33,14 @@ embedded embedder. Agents connect to it through thin shims. The optional generat
               └──────────────────────────────┼───────────┘
                                              │ read/write
                                     ┌────────▼─────────┐
-                                    │  ~/.mnemo/data/  │  files on disk
+                                    │ ~/.keepclue/data/│  files on disk
                                     └──────────────────┘
 ```
 
 ## Components
 
-### 1. Connector (`mnemo-mcp`, thin MCP proxy)
-- What goes into each agent's config (`command: mnemo-mcp`) — the agent‑facing command is unchanged; only its
-  internals became a proxy.
+### 1. Connector (`keepclue-mcp`, thin MCP proxy)
+- Configure each client to run the installed `keepclue-mcp` executable.
 - A **stdio** process that proxies MCP calls to the shared service over streamable‑http. No embedder/store —
   ~40 MB (Python + the MCP SDK), one per agent, living in the agent's own process tree.
 - **Starts the service** on launch if it is not up (single‑spawn lock + readiness poll — see
@@ -50,7 +49,7 @@ embedded embedder. Agents connect to it through thin shims. The optional generat
 - **Owns the run's session id** (one per connector run) and sends it to the service as request metadata, so the
   service stamps provenance without inventing it.
 
-### 2. mnemo service (core, one process)
+### 2. KeepClue service (core, one process)
 - **MCP router** (the `mcp` SDK's `MCPServer`): exposes the tools from [05-mcp-api.md](05-mcp-api.md). Every tool
   call passes one boundary (`MnemoMCPServer.call_tool`) that runs calls one at a time in arrival order, binds the
   calling agent's session id for the call, and returns any failure to the agent as a readable tool error.
@@ -59,7 +58,7 @@ embedded embedder. Agents connect to it through thin shims. The optional generat
 - **Read path** (retrieval): `search` → query embedding → filtered cosine scan + FTS5 → (optional) rerank.
 - **Embedder**: the ONNX model (pplx int8) loaded into the process while the service is alive. CPU. Powers both
   `search` and the background embed worker.
-- **Store**: an embedded SQLite database (`sqlite-vec` for vectors + FTS5 for lexical). One file in `~/.mnemo/data/`. No separate daemon/Docker. See [adr/0001-storage-engine.md](adr/0001-storage-engine.md).
+- **Store**: an embedded SQLite database (`sqlite-vec` for vectors + FTS5 for lexical). One file in `~/.keepclue/data/`. No separate daemon/Docker. See [adr/0001-storage-engine.md](adr/0001-storage-engine.md).
 
 ### 3. Optional model stages
 
@@ -92,7 +91,7 @@ repository** (the repo stays pure persistence). The use case owns "store, then s
 
 **Worker lifecycle.** Workers drain pending rows at startup and wake on a scheduler
 notification. Each claims an ID before encoding it. When the backlog reaches
-`MNEMO_EMBED_QUEUE_MAX` (256 by default), the writer encodes inline. Failed jobs retry
+`KEEPCLUE_EMBED_QUEUE_MAX` (256 by default), the writer encodes inline. Failed jobs retry
 with backoff. After the retry budget expires the row remains searchable via FTS5 and
 can be retried on the next service start. Shutdown allows a bounded drain period.
 

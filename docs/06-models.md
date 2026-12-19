@@ -48,7 +48,7 @@ The default configuration loads `onnx/model_quantized.onnx` from the pinned
 The table above records benchmark candidates. The supported embedder settings are
 `pplx` and `hash`.
 
-The write limit is the smaller of the encoder window (`MNEMO_EMBED_MAX_TOKENS`,
+The write limit is the smaller of the encoder window (`KEEPCLUE_EMBED_MAX_TOKENS`,
 default 2048) and the memory type's limit (128 tokens for rules, 512 for other
 memories). Increasing the window leaves the type limits in effect. Oversize writes
 fail with an error so the caller can revise the content.
@@ -56,15 +56,15 @@ fail with an error so the caller can revise the content.
 ## 2. Generator for recall
 
 The experimental MCP tool requires `recall(query=..., project=..., force=True)`.
-The CLI equivalent is `mnemo recall PROJECT QUERY`. The generator runs locally via
+The CLI equivalent is `keepclue recall PROJECT QUERY`. The generator runs locally via
 `llama-cpp-python` and is released after synthesis. Its default model is
 `unsloth/gemma-4-E2B-it-qat-GGUF` with the `*UD-Q4_K_XL.gguf` file pattern.
-Set `MNEMO_GENERATOR=off` to disable synthesis. Use `search`, `browse` or `get` for
+Set `KEEPCLUE_GENERATOR=off` to disable synthesis. Use `search`, `browse` or `get` for
 verbatim evidence. A generated answer can be wrong.
 
 ## 3. Optional reranking
 
-`MNEMO_RERANKER=off` is the default. Set it to
+`KEEPCLUE_RERANKER=off` is the default. Set it to
 `gpustack/bge-reranker-v2-m3-GGUF` for the pinned Q8 model. Search applies a
 confidence policy to decide when to rerank. Recall can use the same reranker when
 selecting evidence. Both stages operate on reads.

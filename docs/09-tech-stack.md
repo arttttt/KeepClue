@@ -12,14 +12,14 @@ Concrete choices for v1, with the rationale and the alternatives considered.
 ## MCP layer: **MCPServer** (official `mcp` Python SDK, 2.x)
 
 - Exposes the tools from [05-mcp-api.md](05-mcp-api.md).
-- Transport: **streamable‑http** for the shared service + a thin **stdio connector** (`mnemo-mcp`) per agent.
+- Transport: **streamable‑http** for the shared service + a thin **stdio connector** (`keepclue-mcp`) per agent.
 
 ## Store (embedded): **SQLite + `sqlite-vec` + FTS5**
 
-mnemo's core is a **mutable, evolving typed store** (in‑place updates, atomic supersede, point lookups, edges)
+KeepClue's core is a **mutable, evolving typed store** (in‑place updates, atomic supersede, point lookups, edges)
 that also needs vector search — an **OLTP** shape, not an append‑only vector warehouse. So the engine is a
 relational one *with* a vector index, not a vector DB with bolted‑on relational features. One embedded file
-under `~/.mnemo/data/`, no server, ~0 idle RAM. **One backend only — we don't mix stores.**
+under `~/.keepclue/data/`, no server, ~0 idle RAM. **One backend only — we don't mix stores.**
 
 - **Relational core, edges, transactions, point lookups, in‑place updates:** native SQLite.
 - **Vector search:** `sqlite-vec` — the embedding is a `BLOB` column on the `memories` row, ranked by the
@@ -50,14 +50,14 @@ requests. Reranking is disabled by default. See [model choices](06-models.md).
 
 ## On‑demand lifecycle: **connector‑spawned service** + grace idle‑exit
 
-- The `mnemo-mcp` connector starts the shared service on demand (single‑spawn file lock + readiness poll); the
+- The `keepclue-mcp` connector starts the shared service on demand (single‑spawn file lock + readiness poll); the
   service ref‑counts connectors and idle‑exits on a grace timer when the last one disconnects. No socket
   activation (dropped — it keeps a standing OS unit), no resident daemon. See [07-lifecycle-and-ram.md](07-lifecycle-and-ram.md).
 
 ## Packaging / install
 
-- See [installation and updates](13-usage.md). `mnemo setup` configures MCP clients.
-- The default `~/.mnemo/` layout separates data, model cache and runtime files.
+- See [installation and updates](13-usage.md). `keepclue setup` configures MCP clients.
+- The default `~/.keepclue/` layout separates data, model cache and runtime files.
 
 ## Dependency shortlist (Python)
 

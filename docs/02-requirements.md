@@ -43,7 +43,7 @@ Notation: **MUST** — required for v1, **SHOULD** — desirable, **MAY** — op
 
 ### Integration
 - **FR‑16 (MUST).** Connect via MCP to Claude Code / Cursor / Windsurf / any MCP client.
-- **FR‑17 (SHOULD).** A CLI for debugging (`mnemo search/store/stats`).
+- **FR‑17 (SHOULD).** A CLI for debugging (`keepclue search/store/stats`).
 
 ### API simplicity
 - **FR‑18 (MUST).** Minimal, obvious agent‑facing API **driven by real tasks — not a fixed number of tools**.
@@ -69,7 +69,7 @@ Notation: **MUST** — required for v1, **SHOULD** — desirable, **MAY** — op
   **once** in the shared service — total `S + c·N` for N agents, not `S·N` (the connectors are thin). The shared
   service leaves ~0 resident when **no** agent is connected; while an agent works, its connector (tens of MB, in
   the agent's own process tree) lives with it. No hard ceiling — once local LLMs run they dominate the machine;
-  mnemo's job is to add the minimum, not to hit a number.
+  KeepClue's job is to add the minimum, not to hit a number.
 - **NFR‑9 (MUST).** Load the generator on demand for recall and release it afterwards.
 - **NFR‑10 (MUST).** Correct on a 16 GB machine, including when the coding agent itself runs alongside.
 
@@ -84,7 +84,7 @@ Notation: **MUST** — required for v1, **SHOULD** — desirable, **MAY** — op
 
 ### Operations
 - **NFR‑16 (SHOULD).** Install prebuilt releases with a shell command. Updates and optional cleanup preserve stored memories, models and client configuration.
-- **NFR‑17 (SHOULD).** Data in a single directory (`~/.mnemo/`), easy to back up / move / delete.
+- **NFR‑17 (SHOULD).** Data in a single directory (`~/.keepclue/`), easy to back up / move / delete.
 - **NFR‑18 (MAY).** Export/import of memory (portability, no lock‑in).
 
 ### Engineering principles (code quality)

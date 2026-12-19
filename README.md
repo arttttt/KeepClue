@@ -1,4 +1,4 @@
-# mnemo
+# KeepClue
 
 Local‑first memory for AI coding agents — typed, deterministic, project‑scoped.
 
@@ -30,6 +30,13 @@ The experimental MCP `recall` tool uses a local generator only when called with 
 
 [Evaluation tools](tools/README.md) cover LoCoMo, LongMemEval and project-specific retrieval.
 
+## Upgrade from Mnemo
+
+Run `mnemo update` once the first KeepClue release is available. The standard
+installer backs up SQLite, moves `~/.mnemo` to `~/.keepclue` and leaves the old
+path as a link. Existing sessions can stay open. Old commands and environment
+variables are supported for two transition releases. See the [migration guide](docs/13-usage.md#upgrade-from-mnemo).
+
 ## Install & use
 
 On Apple Silicon or Linux (x86-64 or ARM64 with glibc), install the latest
@@ -45,12 +52,12 @@ includes Python and native dependencies. Model weights download on first use.
 
 ```sh
 export PATH="$HOME/.local/bin:$PATH"
-mnemo version
-mnemo setup --dry-run
-mnemo setup
+keepclue version
+keepclue setup --dry-run
+keepclue setup
 ```
 
-Update with `mnemo update`. Use `mnemo update --clean` to remove unused managed
+Update with `keepclue update`. Use `keepclue update --clean` to remove unused managed
 builds. Both preserve memory, cached models and client settings.
 
 See [installation and updates](docs/13-usage.md) for requirements, migration from

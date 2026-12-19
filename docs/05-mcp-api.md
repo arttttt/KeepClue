@@ -16,7 +16,7 @@ real task needs it. An agent should learn the surface in seconds.
 Call with `force=True` to acknowledge that the experimental answer may be wrong.
 The service retrieves relevant memories and asks a local generator to synthesize an
 answer. `sources` lists the retrieved evidence by ID and type. Use `get` to inspect
-the records. Set `MNEMO_GENERATOR=off` to disable synthesis.
+the records. Set `KEEPCLUE_GENERATOR=off` to disable synthesis.
 
 ### `remember(content, type?, project?, scope?, related_files?, tags?, topic_key?) -> {id, status, replaced?}`
 The single write tool. No LLM on this path. (`importance` is **post‑MVP** — not a parameter yet.)
@@ -129,10 +129,10 @@ A whole project is the unit of bulk deletion (`delete_project`); there is no per
 ## Server instructions and tool hints
 
 Clients that load tools on demand (Claude Code, Codex) show the model little more than tool names and the
-**server instructions** up front, and OpenCode puts the instructions into its system prompt. So mnemo sends
+**server instructions** up front, and OpenCode puts the instructions into its system prompt. So KeepClue sends
 instructions that say *when* to `search` and when to `remember`; how each tool works stays in its own description
 (`src/mnemo/adapters/mcp/instructions.py`). The per‑agent proxy answers `initialize` itself, so the proxy sends
-them; the service sends the same text to clients that connect to it directly. They are static text about mnemo —
+them; the service sends the same text to clients that connect to it directly. They are static text about KeepClue —
 no memory is injected.
 
 Every tool declares its side effects as MCP annotations, which clients use to decide whether to ask the user
@@ -155,7 +155,7 @@ touched. `search` also carries
 Every tool publishes an `outputSchema` and answers with **structured content only** (`structuredContent`, with an
 empty `content` list). A list tool (`search`, `browse`, `list_projects`) answers `{"result": [...]}`; the others
 answer the object itself. The MCP SDK would also render each structured answer as text blocks, one per list item,
-for clients from before structured output; mnemo drops that copy. A client that shows both, such as Kimi Code,
+for clients from before structured output; KeepClue drops that copy. A client that shows both, such as Kimi Code,
 put every result in front of the model twice, and elsewhere the copy was about half of the bytes on the wire.
 Claude Code and Codex read the structured content; OpenCode and Kimi Code read it when no text is sent. A failed
 call is still a text result with `isError: true`.
@@ -164,13 +164,13 @@ call is still a text result with `isError: true`.
 
 | Command | Purpose |
 |---|---|
-| `mnemo version` | Read the installed distribution version |
-| `mnemo update [--clean]` | Install the latest release and optionally remove unused managed builds |
-| `mnemo stats` | Count memories by type and report pending vectors |
-| `mnemo reindex --dry-run` | Preview a rebuild of embeddings |
-| `mnemo reindex` | Rebuild vectors and stop the shared service so connectors can restart it |
-| `mnemo setup --dry-run` | Preview client configuration |
-| `mnemo purge` | Delete all memories and projects after confirmation (`--yes` skips the prompt) |
+| `keepclue version` | Read the installed distribution version |
+| `keepclue update [--clean]` | Install the latest release and optionally remove unused managed builds |
+| `keepclue stats` | Count memories by type and report pending vectors |
+| `keepclue reindex --dry-run` | Preview a rebuild of embeddings |
+| `keepclue reindex` | Rebuild vectors and stop the shared service so connectors can restart it |
+| `keepclue setup --dry-run` | Preview client configuration |
+| `keepclue purge` | Delete all memories and projects after confirmation (`--yes` skips the prompt) |
 
 See [CLI usage](13-usage.md) for examples. The CLI calls the write operation `store`
 and spells project commands with hyphens, for example `create-project`.
