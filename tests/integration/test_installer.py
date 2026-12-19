@@ -1,9 +1,12 @@
 import fcntl
+import hashlib
 import json
 import os
 import platform
+import select
 import shutil
 import subprocess
+import tarfile
 import time
 from pathlib import Path
 
@@ -73,11 +76,14 @@ def test_install_and_update_release_without_project_or_system_python(tmp_path, i
     run("/bin/sh", stdin=INSTALLER.read_text())
     version = run("mnemo", "version")
     assert version == os.environ["MNEMO_TEST_VERSION"]
+    assert run("keepclue", "version") == version
+    for suffix in ("-mcp", "-service"):
+        assert os.access(prefix / "bin" / f"keepclue{suffix}", os.X_OK)
     active = (root / "current").resolve()
     assert active.name == version
     runtime = active / "python/bin/python3.13"
     run(runtime, "-I", "-c", "import llama_cpp, onnxruntime, sqlite_vec, mnemo.adapters.mcp.service")
-    run("mnemo-mcp", stdin="")
+    run("keepclue-mcp", stdin="")
     # The detached service can outlive the connector. Wait for its lease to end
     # before testing the separate, controlled lock held across the update below.
     deadline = time.monotonic() + 15
@@ -120,3 +126,89 @@ def test_install_and_update_release_without_project_or_system_python(tmp_path, i
     assert Path(json.loads(settings.read_text())["command"]).samefile(active / "bin/mnemo-mcp")
     result = run("mnemo", "get", "--project", "trial", "--topic-key", "original", "--json")
     assert json.loads(result)["content"] == "Keep this"
+
+
+# The 2026.12.18 updater carries its own shell script and expects the old archive layout.
+# Pin the released bytes independently of the server that supplies the test fixture.
+PREVIOUS = {
+    "macos-arm64": "6554a76fdd75e224ffc8c1b06bf9778e8cfa64a9e3c0db87bfb1717aaa639352",
+    "linux-arm64": "97658c390ff0278d1058f5a5048993ab195579c389eeca8870dd88640a1d947b",
+    "linux-x86_64": "ad88d7d931a11c959210f02dba759ab11b4e0dac451244b7d945385f7c53f04d",
+}
+
+
+@pytest.mark.skipif("MNEMO_TEST_PREVIOUS_ARCHIVE" not in os.environ, reason="needs release fixture")
+def test_upgrade_from_published_mnemo(tmp_path, install_env):
+    previous = Path(os.environ["MNEMO_TEST_PREVIOUS_ARCHIVE"]).resolve()
+    current = Path(os.environ["MNEMO_TEST_ARCHIVE"]).resolve()
+    digest = PREVIOUS[target(platform.system(), platform.machine())]
+    with previous.open("rb") as stream:
+        assert hashlib.file_digest(stream, "sha256").hexdigest() == digest
+    assets = tmp_path / "assets"
+    (assets / current.name).symlink_to(previous)
+    (assets / "SHA256SUMS").write_text(f"{digest}  {current.name}\n")
+    # Only the child processes see this empty, disposable home.
+    home = tmp_path / "test user"
+    home.mkdir()
+    env = {k: v for k, v in install_env.items() if not k.endswith(("_DIR", "_PATH", "_PREFIX"))}
+    env.update(HOME=str(home), PATH=f"{home}/.local/bin:/usr/bin:/bin")
+
+    def run(*args, stdin=None):
+        return subprocess.check_output(
+            args, cwd=tmp_path, env=env, input=stdin, text=True, timeout=120
+        ).strip()
+
+    with tarfile.open(previous) as archive:
+        run("/bin/sh", stdin=archive.extractfile("mnemo/install.sh").read().decode())
+    assert run("mnemo", "version") == "2026.12.18"
+    run("mnemo", "create-project", "trial")
+    run("mnemo", "store", "before migration", "--project", "trial", "--topic-key", "test/key")
+    query = ["get", "--project", "trial", "--topic-key", "test/key", "--json"]
+    before = json.loads(run("mnemo", *query))
+    legacy = home / ".mnemo"
+    new = home / ".keepclue"
+    assert legacy.is_dir() and not new.exists()
+    env["MNEMO_RELEASE_URL"] = current.parent.as_uri()
+    # Keep a real 2026.12.18 connector and its service alive across the directory exchange.
+    with subprocess.Popen(
+        ["mnemo-mcp"], cwd=tmp_path, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        text=True,
+    ) as proxy:
+        def send(**message):
+            proxy.stdin.write(json.dumps({"jsonrpc": "2.0", **message}) + "\n")
+            proxy.stdin.flush()
+            if "id" in message:
+                assert select.select([proxy.stdout], [], [], 30)[0], "MCP reply timed out"
+                return json.loads(proxy.stdout.readline())["result"]
+
+        try:
+            send(id=1, method="initialize", params={
+                "protocolVersion": "2025-11-25", "capabilities": {},
+                "clientInfo": {"name": "upgrade-test", "version": "1"},
+            })
+            send(method="notifications/initialized")
+            pid = (legacy / "run/service.pid").read_text()
+            run("mnemo", "update", "--clean")
+            assert send(id=2, method="tools/list", params={})["tools"]
+            assert (new / "run/service.pid").read_text() == pid
+        finally:
+            proxy.stdin.close()
+            try:
+                proxy.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proxy.kill()
+    deadline = time.monotonic() + 15
+    while (new / "run/service.pid").exists():
+        if time.monotonic() >= deadline:
+            pytest.fail("Legacy service did not exit after disconnect")
+        time.sleep(0.1)
+    assert legacy.is_symlink() and legacy.samefile(new)
+    assert run("mnemo", "version") == run("keepclue", "version") == os.environ["MNEMO_TEST_VERSION"]
+    assert json.loads(run("keepclue", *query)) == before
+    assert len(list(home.glob(".keepclue-backup-*/memory.db"))) == 1
+    # Even on the same release, check the legacy path before switching or cleaning.
+    legacy.unlink()
+    legacy.mkdir()
+    result = subprocess.run(["keepclue", "update"], cwd=tmp_path, env=env, capture_output=True)
+    assert result.returncode != 0 and b"independent stores" in result.stderr
+    assert not legacy.is_symlink() and (new / "data/memory.db").exists()

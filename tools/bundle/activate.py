@@ -1,16 +1,21 @@
-"""Verify the extracted build, then switch all three entry points together."""
+"""Validate the build, migrate storage and switch both sets of entry points together."""
 
 import fcntl
 import os
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
+from mnemo.infrastructure.home_migration import migrate_home
+from mnemo.infrastructure.paths import path_override
 
-COMMANDS = ("mnemo", "mnemo-mcp", "mnemo-service")
+
+# TODO(KeepClue): retire the legacy commands after two transition releases.
+COMMANDS = ("keepclue", "keepclue-mcp", "keepclue-service", "mnemo", "mnemo-mcp", "mnemo-service")
 MARKER = ".mnemo-sha256"
 VERSION = re.compile(r"[0-9]+(?:\.[0-9]+){2,3}(?:\.dev[0-9]+)?")
 
@@ -19,18 +24,19 @@ def verify(bundle: Path) -> str:
     for name in COMMANDS:
         if not os.access(bundle / "bin" / name, os.X_OK):
             raise SystemExit(f"Missing executable: {name}")
-    cli = bundle / "bin/mnemo"
+    cli = bundle / "bin/keepclue"
     version = subprocess.check_output([cli, "version"], text=True).strip()
     if not VERSION.fullmatch(version):
         raise SystemExit(f"Unexpected mnemo version: {version!r}")
     with tempfile.TemporaryDirectory() as temporary:
-        env = dict(
-            os.environ,
-            MNEMO_EMBEDDER="hash",
-            MNEMO_GENERATOR="off",
-            MNEMO_RERANKER="off",
-            MNEMO_DATA_DIR=temporary,
-            MNEMO_SQLITE_PATH=str(Path(temporary) / "memory.db"),
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("KEEPCLUE_", "MNEMO_"))}
+        env.update(
+            KEEPCLUE_EMBEDDER="hash",
+            KEEPCLUE_GENERATOR="off",
+            KEEPCLUE_RERANKER="off",
+            KEEPCLUE_DATA_DIR=temporary,
+            KEEPCLUE_MODELS_DIR=str(Path(temporary) / "models"),
+            KEEPCLUE_SQLITE_PATH=str(Path(temporary) / "memory.db"),
         )
         subprocess.run([cli, "stats"], env=env, stdout=subprocess.DEVNULL, check=True)
     return version
@@ -50,6 +56,26 @@ def clean_versions(versions: Path, active: Path) -> None:
                 print(f"Keeping mnemo {old.name} while it is running.", file=sys.stderr)
                 continue
             shutil.rmtree(old)
+
+
+def check_storage(root: Path, *, updating: bool) -> None:
+    # A standalone test install can use a separate prefix and data directory.
+    # Never infer a real home from the system account for a headless installer.
+    if not os.environ.get("HOME"):
+        return
+    home = Path.home()
+    data = path_override("DATA_DIR")
+    database = path_override("SQLITE_PATH")
+    path_override("MODELS_DIR")
+    if root.parents[1] != (home / ".local").resolve():
+        if not updating:
+            return
+        # A custom prefix can still be using the default Mnemo store.
+        if data or database:
+            store = Path(database) if database else Path(data) / "memory.db"
+            if not any(store.is_relative_to(home / name) for name in (".mnemo", ".keepclue")):
+                return
+    migrate_home(home, root)
 
 
 def activate(bundle: Path, digest: str, clean: bool) -> None:
@@ -78,7 +104,15 @@ def activate(bundle: Path, digest: str, clean: bool) -> None:
                 raise SystemExit(f"Conflicting installation at {destination}")
             if verify(destination) != version:
                 raise SystemExit(f"Version mismatch at {destination}")
-        else:
+
+        # Also check on same-version updates. Run before moving this interpreter,
+        # while its SQLite extension and Python modules still have their original paths.
+        try:
+            check_storage(root, updating=current.is_symlink())
+        except (OSError, ValueError, sqlite3.Error) as error:
+            raise SystemExit(f"Cannot migrate KeepClue storage: {error}") from error
+
+        if not destination.exists():
             (bundle / MARKER).write_text(digest)
             bundle.rename(destination)
 
@@ -98,10 +132,10 @@ def activate(bundle: Path, digest: str, clean: bool) -> None:
         if clean:
             clean_versions(versions, destination)
 
-    print(f"Installed mnemo {version} in {bin_dir}")
+    print(f"Installed KeepClue {version} in {bin_dir}")
     if not any(Path(path).resolve() == bin_dir for path in os.get_exec_path()):
         print(f"Add {bin_dir} to PATH in your shell profile.")
-    print("Reconnect MCP clients after the old service exits. Run mnemo setup for new clients.")
+    print("Reconnect MCP clients after the old service exits. Run keepclue setup for new clients.")
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@ import pytest
 
 from mnemo.infrastructure import home_migration as migration
 from mnemo.infrastructure.config import Config
+from tools.bundle.activate import check_storage
 
 
 @pytest.fixture
@@ -124,3 +125,18 @@ def test_snapshot_covers_a_custom_database_in_the_legacy_directory(layout, monke
     with closing(sqlite3.connect(backup)) as copy:
         assert copy.execute("SELECT COUNT(*) FROM notes").fetchone() == (0,)
     assert custom.samefile(new / "notes.sqlite")
+
+
+def test_custom_prefix_only_migrates_an_update_using_home_storage(layout, monkeypatch):
+    old, new, _ = layout
+    root = old.parent / "custom/share/mnemo"
+    root.mkdir(parents=True)
+    monkeypatch.setattr(Path, "home", lambda: old.parent)
+    check_storage(root, updating=False)
+    assert not new.exists()
+    monkeypatch.setenv("KEEPCLUE_DATA_DIR", str(old.parent / "external"))
+    check_storage(root, updating=True)
+    assert not new.exists()
+    monkeypatch.delenv("KEEPCLUE_DATA_DIR")
+    check_storage(root, updating=True)
+    assert old.is_symlink() and new.samefile(old)
