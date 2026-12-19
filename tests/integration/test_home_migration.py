@@ -10,7 +10,10 @@ from mnemo.infrastructure.config import Config
 
 
 @pytest.fixture
-def layout(tmp_path):
+def layout(tmp_path, monkeypatch):
+    for name in ("DATA_DIR", "SQLITE_PATH", "MODELS_DIR"):
+        monkeypatch.delenv(f"MNEMO_{name}", raising=False)
+        monkeypatch.delenv(f"KEEPCLUE_{name}", raising=False)
     legacy = tmp_path / ".mnemo"
     (legacy / "data").mkdir(parents=True)
     root = tmp_path / ".local/share/mnemo"
@@ -99,9 +102,6 @@ def test_corrupt_database_aborts_before_move(layout):
 def test_default_config_follows_migration_and_new_installs_use_keepclue(layout, monkeypatch):
     old, new, root = layout
     monkeypatch.setattr(Path, "home", lambda: old.parent)
-    for prefix in ("MNEMO", "KEEPCLUE"):
-        for suffix in ("DATA_DIR", "MODELS_DIR", "SQLITE_PATH"):
-            monkeypatch.delenv(f"{prefix}_{suffix}", raising=False)
     assert Config.from_env().data_dir == str(old / "data")
     migration.migrate_home(old.parent, root)
     assert Config.from_env().sqlite_path == str(new / "data/memory.db")
@@ -111,3 +111,16 @@ def test_default_config_follows_migration_and_new_installs_use_keepclue(layout, 
     monkeypatch.setattr(Path, "home", lambda: fresh)
     assert Config.from_env().data_dir == str(fresh / ".keepclue/data")
     assert not (fresh / ".mnemo").exists()
+
+
+def test_snapshot_covers_a_custom_database_in_the_legacy_directory(layout, monkeypatch):
+    old, new, root = layout
+    custom = old / "notes.sqlite"
+    with closing(sqlite3.connect(custom)) as db:
+        db.execute("CREATE TABLE notes (id INTEGER)")
+    monkeypatch.setenv("MNEMO_SQLITE_PATH", str(custom))
+    migration.migrate_home(old.parent, root)
+    backup, = old.parent.glob(".keepclue-backup-*/memory.db")
+    with closing(sqlite3.connect(backup)) as copy:
+        assert copy.execute("SELECT COUNT(*) FROM notes").fetchone() == (0,)
+    assert custom.samefile(new / "notes.sqlite")

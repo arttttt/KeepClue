@@ -15,6 +15,11 @@ def _default_model_stages_off(monkeypatch):
     the env var itself (e.g. the heavy tests, which build sources directly anyway) and overrides
     this. Tests that construct ``Config(...)`` directly bypass the environment, so they set
     ``reranker="off"`` at the call site instead."""
+    # An inherited KeepClue setting would otherwise override a test's legacy
+    # variable, including the temporary SQLite path or the offline embedder.
+    for name in tuple(os.environ):
+        if name.startswith("KEEPCLUE_") or name == "MNEMO_SQLITE_PATH":
+            monkeypatch.delenv(name)
     for var in ("MNEMO_RERANKER", "MNEMO_GENERATOR"):
         if var not in os.environ:
             monkeypatch.setenv(var, "off")

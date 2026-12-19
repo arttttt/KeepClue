@@ -10,7 +10,8 @@ import time
 from contextlib import closing
 from pathlib import Path
 
-from mnemo.infrastructure.paths import storage_root
+from mnemo.adapters.store.sqlite_vec_extension import load_sqlite_vec
+from mnemo.infrastructure.paths import path_override, storage_root
 
 
 def _exchange(old: Path, new: Path) -> None:
@@ -32,8 +33,6 @@ def _snapshot(database: Path, home: Path) -> None:
     """SQLite's online backup includes committed WAL pages. Never copy a moving WAL by hand."""
     if not database.exists():
         return
-    import sqlite_vec
-
     deadline = time.monotonic() + 30
 
     def check_deadline(status: int, remaining: int, total: int) -> None:
@@ -49,11 +48,7 @@ def _snapshot(database: Path, home: Path) -> None:
         ):
             source.backup(copy, pages=512, progress=check_deadline)
             # The memories table's dimension constraint calls vec_length().
-            copy.enable_load_extension(True)
-            try:
-                sqlite_vec.load(copy)
-            finally:
-                copy.enable_load_extension(False)
+            load_sqlite_vec(copy)
             if copy.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
                 raise ValueError("The storage backup failed SQLite integrity_check")
     except BaseException:
@@ -87,7 +82,13 @@ def migrate_home(home: Path, install_root: Path) -> None:
     if storage_root(home) != old:
         return
     original = _identity(old)
-    _snapshot(old / "data/memory.db", home)
+    default = old / "data/memory.db"
+    data = Path(path_override("DATA_DIR") or old / "data")
+    configured = Path(path_override("SQLITE_PATH") or data / "memory.db")
+    # External stores are never moved. Also cover non-default files inside the tree.
+    for database in dict.fromkeys((default, configured)):
+        if database.resolve().is_relative_to(old.resolve()):
+            _snapshot(database, home)
     # Write the identity before staging the self-link. Until the exchange the old
     # directory is untouched. Afterwards the same link resolves to the new directory.
     with tempfile.NamedTemporaryFile(mode="w", dir=install_root, delete=False) as stream:
