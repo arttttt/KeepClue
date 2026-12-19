@@ -127,7 +127,13 @@ jobs:
         shell: bash
         env:
           MNEMO_TEST_ARCHIVE: ${{ github.workspace }}/dist/mnemo-${{ matrix.target }}.tar.gz
+          MNEMO_TEST_PREVIOUS_ARCHIVE: ${{ runner.temp }}/mnemo-2026.12.18.tar.gz
         run: |
+          # Exercise the actual pre-rename installer. The test verifies pinned SHA-256
+          # digests before using any files from this release.
+          curl -fsSL --retry 3 --max-time 180 \
+            "https://github.com/arttttt/mnemo/releases/download/2026.12.18/$(basename "$MNEMO_TEST_ARCHIVE")" \
+            -o "$MNEMO_TEST_PREVIOUS_ARCHIVE"
           MNEMO_TEST_VERSION=$(uv version --short --frozen)
           export MNEMO_TEST_VERSION
           uv run --locked --extra dev pytest -q tests/integration/test_installer.py
