@@ -71,7 +71,7 @@ async def _serve(url: str, session: InProcessSessionProvider, config: Config) ->
 
     # The proxy answers initialize itself, so the instructions the agent sees are these.
     server = Server(
-        "mnemo",
+        "keepclue",
         version=installed_version(),
         instructions=SERVER_INSTRUCTIONS,
         on_list_tools=list_tools,

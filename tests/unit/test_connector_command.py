@@ -16,4 +16,9 @@ def test_falls_back_to_uv_run_when_absent(monkeypatch):
     argv = connector_command()
     assert argv[0] == "/abs/bin/uv"
     assert argv[1:3] == ["run", "--directory"]
-    assert argv[-1] == "mnemo-mcp"
+    assert argv[-1] == "keepclue-mcp"
+
+
+def test_prefers_new_executable_when_both_are_available(monkeypatch):
+    monkeypatch.setattr(shutil, "which", lambda name: f"/bin/{name}")
+    assert connector_command() == ["/bin/keepclue-mcp"]

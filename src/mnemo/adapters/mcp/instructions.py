@@ -11,7 +11,7 @@ it without loading anything heavy.
 """
 
 SERVER_INSTRUCTIONS = (
-    "mnemo is the long-term memory shared by all of the user's coding agents: what one "
+    "KeepClue is the long-term memory shared by all of the user's coding agents: what one "
     "agent saves is available to every other agent and to future sessions.\n"
     "\n"
     "- Before researching, designing or deciding something non-trivial, look for earlier "
