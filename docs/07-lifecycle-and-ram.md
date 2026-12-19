@@ -11,15 +11,15 @@ Socket activation (a standing launchd/systemd unit holding a listening socket) w
 even at ≈0 RAM it keeps OS apparatus registered when nothing runs, and it splits across launchd vs systemd. The
 start is folded into the connector instead:
 
-- **Start — the connector's job.** Each agent's `mnemo-mcp` connector, on launch, checks whether the service is
-  up; if not, it spawns it under a **single‑spawn file lock** in `~/.mnemo/run/` (so a burst of connectors spawns
+- **Start — the connector's job.** Each agent's `keepclue-mcp` connector, on launch, checks whether the service is
+  up; if not, it spawns it under a **single‑spawn file lock** in `~/.keepclue/run/` (so a burst of connectors spawns
   exactly one), then polls until it accepts connections. A pidfile records the process; the service is detached
   (`start_new_session`), so it outlives the connector.
 - **Exit — the service's job.** Each connector holds an exclusive `flock` on a per‑run marker in
-  `~/.mnemo/run/connectors/` for its whole life; the **kernel frees the lock when the connector dies — for any
+  `~/.keepclue/run/connectors/` for its whole life; the **kernel frees the lock when the connector dies — for any
   reason, clean exit or crash/SIGKILL** — so the service counts live connectors by which markers are still locked
   (no PID tracking, immune to PID reuse). A background sweep checks every few seconds and is the **sole cleaner**
-  of dead markers. When none are live it starts a grace timer (default 5 min, `MNEMO_IDLE_GRACE_SECONDS`); a
+  of dead markers. When none are live it starts a grace timer (default 5 min, `KEEPCLUE_IDLE_GRACE_SECONDS`); a
   connector that appears within it cancels the shutdown, otherwise the service exits (committed data is already
   durable in the SQLite WAL). Boot counts as "the last one just left", so an orphan spawn no connector ever uses
   also exits.
@@ -30,7 +30,7 @@ stays up until the last connector leaves.
 
 ## MCP transport and connectors
 
-- The agent config points at the **thin stdio connector** `mnemo-mcp`, which proxies to the shared service
+- The agent config points at the **thin stdio connector** `keepclue-mcp`, which proxies to the shared service
   (`http://127.0.0.1:<port>/mcp`) and starts it on first use. The agent‑facing command is unchanged; only its
   internals became a proxy.
 - A client that speaks streamable‑http directly can be given the URL instead — but then nothing starts the
@@ -53,38 +53,38 @@ the MCP SDK, no embedder/store). The store is **brute‑force `sqlite-vec` + FTS
 agents ≈ `1200 + 40·10 = 1.6 GB`, vs `1200·10 = 12 GB` if each agent ran its own server — the shared
 embedder is the decisive saving; the `c·N` tail is cheap.
 
-**The embedder is a pool of `MNEMO_EMBED_WORKERS` independent instances** (default **1**, so the `S` above
+**The embedder is a pool of `KEEPCLUE_EMBED_WORKERS` independent instances** (default **1**, so the `S` above
 is the single‑instance figure). Raising it gives *real* parallel encoding — the background embed workers and
 `search` requests each lease their own instance, run with no lock, and return it. The RAM cost: the model
 weights are largely shared (the `.onnx` file is mmap'd, so the OS page cache backs every session), but each
 instance adds its own session + activations, so `S`'s embedder portion grows roughly with the worker count.
-So `MNEMO_EMBED_WORKERS` is the one knob for parallelism **and** RAM — set it to what the machine allows; when
+So `KEEPCLUE_EMBED_WORKERS` is the one knob for parallelism **and** RAM — set it to what the machine allows; when
 all instances are busy a `search` simply waits for a free one (about one encode). The reranker and generator
 are single‑instance pools (recall is single‑threaded).
 
 ## Settings (env / config)
 ```
-MNEMO_PORT=8765
-MNEMO_DATA_DIR=~/.mnemo/data
-MNEMO_IDLE_GRACE_SECONDS=300        # grace before shutdown after the last connector leaves
-MNEMO_IDLE_CHECK_INTERVAL_SECONDS=5 # how often the service sweeps for live connectors
-MNEMO_EMBEDDER=pplx                  # default (pplx-embed-v1-0.6b int8); hash for model-free tests
-MNEMO_MODELS_DIR=~/.mnemo/models     # model cache
-MNEMO_EMBED_MAX_TOKENS=2048          # embedder window cap; over it a memory is rejected (split it)
-MNEMO_EMBED_WORKERS=1                # embed worker threads = embedder instance-pool size = max parallel encodes (the RAM knob)
-MNEMO_SERVICE_READY_TIMEOUT=120
-MNEMO_EMBED_QUEUE_MAX=256
-MNEMO_EMBED_MAX_RETRIES=3
-MNEMO_EMBED_DRAIN_TIMEOUT=30
-MNEMO_RERANKER=off
-MNEMO_RERANK_TOP_K=20
-MNEMO_RERANKER_FILE=*Q8_0.gguf              # GGUF glob in the repo
-MNEMO_RERANKER_REVISION=<commit>            # optional override; the default bge is pinned in code, custom HF repos require this
-MNEMO_GENERATOR=unsloth/gemma-4-E2B-it-qat-GGUF  # synthesis generator GGUF repo/path, or "off"
-MNEMO_GENERATOR_REVISION=<commit>            # optional override; default Gemma is pinned in code, custom HF repos require this
-MNEMO_GENERATOR_FILE=*UD-Q4_K_XL.gguf       # GGUF glob in the repo (QAT, near-lossless Q4)
-MNEMO_GENERATOR_CONTEXT=65536               # generator n_ctx (holds the recall bundle + answer)
-MNEMO_GENERATOR_MAX_TOKENS=2048             # synthesis output token cap
+KEEPCLUE_PORT=8765
+KEEPCLUE_DATA_DIR=~/.keepclue/data
+KEEPCLUE_IDLE_GRACE_SECONDS=300        # grace before shutdown after the last connector leaves
+KEEPCLUE_IDLE_CHECK_INTERVAL_SECONDS=5 # how often the service sweeps for live connectors
+KEEPCLUE_EMBEDDER=pplx                  # default (pplx-embed-v1-0.6b int8); hash for model-free tests
+KEEPCLUE_MODELS_DIR=~/.keepclue/models     # model cache
+KEEPCLUE_EMBED_MAX_TOKENS=2048          # embedder window cap; over it a memory is rejected (split it)
+KEEPCLUE_EMBED_WORKERS=1                # embed worker threads = embedder instance-pool size = max parallel encodes (the RAM knob)
+KEEPCLUE_SERVICE_READY_TIMEOUT=120
+KEEPCLUE_EMBED_QUEUE_MAX=256
+KEEPCLUE_EMBED_MAX_RETRIES=3
+KEEPCLUE_EMBED_DRAIN_TIMEOUT=30
+KEEPCLUE_RERANKER=off
+KEEPCLUE_RERANK_TOP_K=20
+KEEPCLUE_RERANKER_FILE=*Q8_0.gguf              # GGUF glob in the repo
+KEEPCLUE_RERANKER_REVISION=<commit>            # optional override; the default bge is pinned in code, custom HF repos require this
+KEEPCLUE_GENERATOR=unsloth/gemma-4-E2B-it-qat-GGUF  # synthesis generator GGUF repo/path, or "off"
+KEEPCLUE_GENERATOR_REVISION=<commit>            # optional override; default Gemma is pinned in code, custom HF repos require this
+KEEPCLUE_GENERATOR_FILE=*UD-Q4_K_XL.gguf       # GGUF glob in the repo (QAT, near-lossless Q4)
+KEEPCLUE_GENERATOR_CONTEXT=65536               # generator n_ctx (holds the recall bundle + answer)
+KEEPCLUE_GENERATOR_MAX_TOKENS=2048             # synthesis output token cap
 ```
 
 [Memory size limits](04-data-model.md#memory-size--atomicity) also apply to writes.

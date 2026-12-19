@@ -62,6 +62,12 @@ with `uv sync --locked --extra dev` and runs `uv run --locked --extra dev pytest
 Each 3.13 job builds the native archive and exercises the installer in a temporary
 directory before uploading. The checks cover the version, native imports, MCP
 startup, checksum rejection, updates, cleanup and persistence of a test memory.
+The workflow downloads the native Mnemo 2026.12.18 archive and checks its pinned
+digest before running that version's installer in a disposable home. The update
+test keeps the old MCP connector open and checks the service PID, stored record,
+backup, compatibility link and conflict handling. The platform artifact names
+still start with `mnemo-` so the released updater can download them.
+
 Regular CI builds use `0.0.0.dev<run_id>`. The release workflow supplies a calendar
 version to the same jobs.
 
@@ -73,12 +79,13 @@ without opening its store, use a temporary prefix and data directory.
 ```sh
 (
   set -e
+  unset MNEMO_DATA_DIR MNEMO_SQLITE_PATH MNEMO_INSTALL_PREFIX
   trial=$(mktemp -d)
-  export MNEMO_INSTALL_PREFIX="$trial/local" MNEMO_DATA_DIR="$trial/data"
-  export MNEMO_SQLITE_PATH="$trial/data/memory.db" MNEMO_EMBEDDER=hash
+  export KEEPCLUE_INSTALL_PREFIX="$trial/local" KEEPCLUE_DATA_DIR="$trial/data"
+  export KEEPCLUE_SQLITE_PATH="$trial/data/memory.db" KEEPCLUE_EMBEDDER=hash
   sh install.sh
-  "$trial/local/bin/mnemo" version
-  "$trial/local/bin/mnemo" stats
+  "$trial/local/bin/keepclue" version
+  "$trial/local/bin/keepclue" stats
 )
 ```
 

@@ -87,7 +87,7 @@ def build_mcp(container: Optional[Container] = None):
     container = container or build_container()
     # The transport (and its host/port) is chosen when the server is run, not here.
     mcp = MnemoMCPServer(
-        "mnemo", version=installed_version(), instructions=SERVER_INSTRUCTIONS
+        "keepclue", version=installed_version(), instructions=SERVER_INSTRUCTIONS
     )
 
     # NOTE: optional params are typed `str = None` (etc.), NOT `Optional[str]`, on purpose.

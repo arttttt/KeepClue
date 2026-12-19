@@ -26,21 +26,22 @@ install_mnemo() {
         *) echo "Unsupported platform: $system $machine" >&2; exit 1 ;;
     esac
 
-    base=${MNEMO_RELEASE_URL:-https://github.com/arttttt/mnemo/releases/latest/download}
+    # Keep the asset names and layout readable by the installer shipped in 2026.12.18.
+    base=${KEEPCLUE_RELEASE_URL:-${MNEMO_RELEASE_URL:-https://github.com/arttttt/mnemo/releases/latest/download}}
     archive=mnemo-$target.tar.gz
     # An unpacked Actions artifact carries its own archive beside this script.
     # Never look for files in the caller's directory when piped to sh.
     local_assets=
-    if [ -z "${MNEMO_RELEASE_URL:-}" ] && [ "${0##*/}" = install.sh ]; then
+    if [ -z "${KEEPCLUE_RELEASE_URL:-}${MNEMO_RELEASE_URL:-}" ] && [ "${0##*/}" = install.sh ]; then
         sibling=$(CDPATH='' cd -P "$(dirname "$0")" && pwd)
         if [ -f "$sibling/SHA256SUMS" ]; then
             local_assets=$sibling
         fi
     fi
-    prefix=${MNEMO_INSTALL_PREFIX:-${HOME:?}/.local}
+    prefix=${KEEPCLUE_INSTALL_PREFIX:-${MNEMO_INSTALL_PREFIX:-${HOME:?}/.local}}
     case "$prefix" in
         /*) ;;
-        *) echo "MNEMO_INSTALL_PREFIX must be an absolute path" >&2; exit 1 ;;
+        *) echo "KEEPCLUE_INSTALL_PREFIX must be an absolute path" >&2; exit 1 ;;
     esac
     root=$prefix/share/mnemo
     mkdir -p "$root"

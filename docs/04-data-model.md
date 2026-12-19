@@ -134,5 +134,5 @@ Superseding is separate: it keeps history via `status: superseded`; deletion phy
 
 - Embedded: **SQLite** (`sqlite-vec` for dense vectors + FTS5 for lexical, fused by RRF; relational core for metadata/transactions). One backend only — no mixing stores.
 - **One set of tables for all projects** (cross‑project search is cheap); `project`/`scope` are columns.
-- Data directory: `~/.mnemo/data/` — SQLite can keep committed writes in a WAL. Use a consistent snapshot for backups and experiments.
+- Data directory: `~/.keepclue/data/` — SQLite can keep committed writes in a WAL. Use a consistent snapshot for backups and experiments.
 - Engine choice and rationale — in [09-tech-stack.md](09-tech-stack.md) and [adr/0001-storage-engine.md](adr/0001-storage-engine.md).

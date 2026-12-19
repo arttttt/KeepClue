@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# mnemo dev helper. Run it from the repo:  ./dev.sh  -> shows a menu.
+# KeepClue dev helper. Run it from the repo:  ./dev.sh  -> shows a menu.
 set -euo pipefail
 
 cd "$(dirname "$0")"
 
 VENV=".venv"
-DATA_DIR="${MNEMO_DATA_DIR:-$HOME/.mnemo}"
+storage="$HOME/.keepclue"
+if [[ ! -e "$storage" && -d "$HOME/.mnemo" ]]; then storage="$HOME/.mnemo"; fi
+DATA_DIR="${KEEPCLUE_DATA_DIR:-${MNEMO_DATA_DIR:-$storage/data}}"
 
 require_uv() {
   command -v uv >/dev/null 2>&1 || {
@@ -45,28 +47,29 @@ cmd_demo() {
   # subshell so the demo env does not leak into the menu session
   (
     tmp="$(mktemp -d)"
-    export MNEMO_EMBEDDER=hash MNEMO_DATA_DIR="$tmp"
+    unset MNEMO_SQLITE_PATH MNEMO_DATA_DIR MNEMO_MODELS_DIR
+    export KEEPCLUE_EMBEDDER=hash KEEPCLUE_DATA_DIR="$tmp/data"
+    export KEEPCLUE_SQLITE_PATH="$tmp/data/memory.db" KEEPCLUE_MODELS_DIR="$tmp/models"
     echo "--- store ---"
-    uv run mnemo store "Use JWT with refresh rotation; httpOnly cookies" --type decision --project demo
+    uv run keepclue create-project demo
+    uv run keepclue store "Use JWT with refresh rotation; httpOnly cookies" --type decision --project demo
     uv run mnemo store "Always confirm destructive DB operations" --type rule --scope global
     echo "--- search (project + global) ---"
-    uv run mnemo search "destructive operations" --project demo
+    uv run keepclue search "destructive operations" --project demo
     echo "--- stats ---"
-    uv run mnemo stats
+    uv run keepclue stats
     rm -rf "$tmp"
   )
 }
 
 cmd_mcp() {
-  echo "Add mnemo to Claude Code (runs in this checkout's venv):"
+  echo "Add KeepClue to Claude Code (runs in this checkout's venv):"
   echo
-  echo "  claude mcp add --scope user mnemo -- uv run --directory \"$(pwd)\" mnemo-mcp"
+  echo "  claude mcp add --scope user mnemo -- uv run --directory \"$(pwd)\" keepclue-mcp"
 }
 
 cmd_stop() {
-  # Stop the on-demand service. Temporary until idle-exit lands; the connector
-  # spawns the service, which has no self-shutdown yet, so it lingers.
-  pid_file="$DATA_DIR/run/service.pid"
+  pid_file="$(dirname "$DATA_DIR")/run/service.pid"
   if [ -f "$pid_file" ] && kill "$(cat "$pid_file")" 2>/dev/null; then
     echo "Stopped mnemo-service (pid $(cat "$pid_file"))."
     rm -f "$pid_file"
@@ -92,7 +95,7 @@ cmd_purge_data() {
 print_menu() {
   cat <<EOF
 
-  mnemo dev helper
+  KeepClue dev helper
   ----------------
   1) install        create .venv + editable install (dev + embed)
   2) update         reinstall deps + stop service (no git, no tests)
@@ -100,7 +103,7 @@ print_menu() {
   4) test (heavy)   real-embedder tests (downloads model)
   5) demo           quick offline CLI demo
   6) mcp            print the Claude Code MCP add command
-  7) stop           stop the running mnemo-service (until idle-exit lands)
+  7) stop           stop the running KeepClue service
   8) clean          remove .venv, caches, build artifacts
   9) purge-data     delete memory data ($DATA_DIR)  [destructive]
   0) quit

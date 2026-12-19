@@ -31,7 +31,7 @@ from mnemo.infrastructure.package_version import installed_version
 _TYPES = ", ".join(member.value for member in MemoryType)
 
 app = typer.Typer(
-    help="mnemo - local memory for AI coding agents. Store and search typed memories locally.",
+    help="KeepClue - local memory for AI coding agents. Store and search typed memories locally.",
     no_args_is_help=True,
     add_completion=False,
 )
@@ -51,7 +51,7 @@ def _guarded_container() -> Container:
 
 @app.command("version")
 def show_version(json_out: bool = output.json_option()) -> None:
-    """Show the installed mnemo version."""
+    """Show the installed KeepClue version."""
     version = installed_version()
     output.render({"version": version}, version, as_json=json_out)
 
@@ -71,7 +71,7 @@ def update(
     args = ["sh", str(script)]
     if clean:
         args.append("--clean")
-    os.execve("/bin/sh", args, {**os.environ, "MNEMO_INSTALL_PREFIX": str(prefix)})
+    os.execve("/bin/sh", args, {**os.environ, "KEEPCLUE_INSTALL_PREFIX": str(prefix)})
 
 
 @app.command()
@@ -455,7 +455,7 @@ def setup(
     ),
     json_out: bool = output.json_option(),
 ) -> None:
-    """Wire an MCP client to mnemo, or detect installed clients and offer to.
+    """Wire an MCP client to KeepClue, or detect installed clients and offer to.
 
     With --json the command is non-interactive (it never prompts): name a client or
     pass --all to wire and get the result(s) as JSON; with neither, it reports the
@@ -481,7 +481,7 @@ def setup(
         else:
             typer.echo(
                 "No supported MCP clients detected. Wire one explicitly: "
-                f"mnemo setup <{'|'.join(by_name)}>"
+                f"keepclue setup <{'|'.join(by_name)}>"
             )
         return
 

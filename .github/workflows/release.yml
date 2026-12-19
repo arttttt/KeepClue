@@ -76,7 +76,7 @@ jobs:
           TAG: ${{ needs.version.outputs.tag }}
         run: |
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG"
-          printf -v notes '## Install this version\n\n    curl -fsSL %s/install.sh | MNEMO_RELEASE_URL=%s sh\n\n## Update to latest\n\n    mnemo update' "$url" "$url"
+          printf -v notes '## Install this version\n\n    curl -fsSL %s/install.sh | KEEPCLUE_RELEASE_URL=%s sh\n\n## Update to latest\n\n    keepclue update\n\nExisting Mnemo users can run mnemo update. The installer moves ~/.mnemo to ~/.keepclue and retains a compatibility link.' "$url" "$url"
           gh release create "$TAG" mnemo-*.tar.gz SHA256SUMS install.sh \
             --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" \
-            --title "mnemo $TAG" --generate-notes --notes "$notes"
+            --title "KeepClue $TAG" --generate-notes --notes "$notes"

@@ -24,6 +24,7 @@ from mnemo.adapters.setup.opencode_installer import OpencodeInstaller
 from mnemo.adapters.setup.opencode_permission_rules import OpencodePermissionRules
 from mnemo.adapters.setup.with_permission_rules import WithPermissionRules
 
+# Preserve the client key used by existing MCP tool permissions during the transition.
 SERVER_NAME = "mnemo"
 
 

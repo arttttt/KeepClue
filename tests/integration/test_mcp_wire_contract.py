@@ -189,12 +189,12 @@ async def _server_identity(session) -> dict:
     return {"name": session.server_info.name, "version": session.server_info.version}
 
 
-def test_the_handshake_names_mnemo_and_its_version(service, tmp_path):
-    """Both the service and the proxy introduce themselves as mnemo at its installed version."""
+def test_the_handshake_names_keepclue_and_its_version(service, tmp_path):
+    """Both the service and the proxy introduce themselves as KeepClue at its installed version."""
     from mnemo.infrastructure.package_version import installed_version
 
     host, port = service
-    expected = {"name": "mnemo", "version": installed_version()}
+    expected = {"name": "keepclue", "version": installed_version()}
     assert _run(over_http, _url(host, port), _server_identity) == expected
     assert _run(through_proxy, host, port, tmp_path, _server_identity) == expected
 
