@@ -11,7 +11,6 @@ that no connector ever uses also exits after the grace period.
 from __future__ import annotations
 
 import logging
-import threading
 import time
 from typing import Callable
 
@@ -32,11 +31,11 @@ class IdleMonitor:
         self._on_idle = on_idle
         self._grace = grace_seconds
         self._interval = interval_seconds
-        self._stop = threading.Event()
 
     def run(self) -> None:
         empty_since: float | None = time.monotonic()  # boot == "last one left"
-        while not self._stop.wait(self._interval):
+        while True:
+            time.sleep(self._interval)
             try:
                 live = self._liveness.live_count()
             except Exception:  # the probe self-handles, but never let it kill the monitor
@@ -62,6 +61,3 @@ class IdleMonitor:
             self._on_idle()
         except Exception:
             _log.error("idle monitor: shutdown callback failed", exc_info=True)
-
-    def stop(self) -> None:
-        self._stop.set()

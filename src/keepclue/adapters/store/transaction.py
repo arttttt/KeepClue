@@ -30,14 +30,6 @@ class Immediate:
         conn.execute("BEGIN IMMEDIATE")
 
 
-class Deferred:
-    """``BEGIN`` — the write lock is acquired lazily on the first write statement.
-    Available for read-mostly units where the upgrade race cannot occur."""
-
-    def begin(self, conn: sqlite3.Connection) -> None:
-        conn.execute("BEGIN")
-
-
 # --- retry policy: what to do when the database is busy ---
 
 
@@ -67,16 +59,6 @@ class BusyRetry:
 
     def backoff(self, attempt: int) -> None:
         time.sleep(self._base_delay * (2 ** (attempt - 1)))
-
-
-class NoRetry:
-    """Never retry — failures surface on the first attempt."""
-
-    def should_retry(self, error: sqlite3.OperationalError, attempt: int) -> bool:
-        return False
-
-    def backoff(self, attempt: int) -> None:  # pragma: no cover - never reached
-        return None
 
 
 # --- read strategies: under what isolation the read runs ---
