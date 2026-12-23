@@ -67,8 +67,9 @@ def test_relative_paths_mean_the_directory_of_the_agent(env, tmp_path):
 
     started = _run("start", env, tmp_path)
     assert started.returncode == 0, started.stderr
-    assert (tmp_path / "data" / "memory.db").exists()
     assert not (tmp_path / "run" / "data").exists()
+    for private in ("data/memory.db", "run/service.pid", "run/service.log", "run/service.lock"):
+        assert (tmp_path / private).stat().st_mode & 0o777 == 0o600, private
 
 
 @pytest.mark.parametrize("command", ["profile", "start"])

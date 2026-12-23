@@ -6,8 +6,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeVar
 
+from keepclue.adapters.private_files import close_to_others, private_directory
 from keepclue.infrastructure.paths import path_override, setting, setting_name, storage_root
-from keepclue.infrastructure.private_files import private_directory
 
 _Num = TypeVar("_Num", int, float)
 
@@ -113,6 +113,9 @@ class Config:
             data_dir = data_dir or str(root / "data")
             models_dir = models_dir or str(root / "models")
         private_directory(Path(data_dir))
+        home = Path(data_dir).parent
+        if home.name in (".keepclue", ".mnemo"):  # holds nothing but data, models and run
+            close_to_others(home)
         return Config(
             data_dir=data_dir,
             embedder=setting("EMBEDDER", "pplx"),

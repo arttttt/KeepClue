@@ -146,7 +146,9 @@ with neither, it reports the detected clients instead of prompting. Errors stay 
 in both modes — a clean message on stderr and a non-zero exit code.
 
 The default store, cached weights and runtime files live in separate directories under
-`~/.keepclue/`. Only your own user can open the data and runtime folders and the store.
+`~/.keepclue/`. Other users of the machine cannot open that folder, the store or the runtime
+files. A data directory of your choice keeps its access if it already exists. While the service
+runs, it answers any program on this machine that connects to its port.
 The SQLite path can be overridden independently. Run experiments against
 an isolated snapshot and account for committed changes in the write-ahead log.
 
@@ -210,7 +212,7 @@ Prefer to wire it by hand? Point the client's MCP config (stdio transport) at `k
 Claude Code:
 ```bash
 claude mcp add --scope user mnemo -- keepclue-mcp
-# or, from a checkout without a global install:
+# or, from a checkout without a global install, once ./dev.sh connector has built it:
 claude mcp add --scope user mnemo -- uv run --directory /ABS/PATH/to/mnemo keepclue-mcp
 ```
 

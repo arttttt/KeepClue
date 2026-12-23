@@ -1,7 +1,8 @@
 """The store is readable by its owner only, also when an earlier release created it."""
 import pytest
 
-from keepclue.infrastructure.private_files import private_directory, private_file
+from keepclue.adapters.private_files import close_to_others, private_directory, private_file
+from keepclue.infrastructure.config import Config
 
 
 def _mode(path) -> int:
@@ -15,15 +16,34 @@ def test_new_files_and_directories_are_private(tmp_path):
     assert _mode(tmp_path / "a" / "data" / "memory.db") == 0o600
 
 
-def test_existing_ones_are_narrowed_and_keep_their_content(tmp_path):
-    directory, file = tmp_path / "data", tmp_path / "data" / "memory.db"
-    directory.mkdir(mode=0o755)
+def test_an_existing_file_is_closed_to_others_and_keeps_its_content(tmp_path):
+    file = tmp_path / "memory.db"
     file.write_bytes(b"memories")
     file.chmod(0o644)
-    private_directory(directory)
     private_file(file)
-    assert (_mode(directory), _mode(file)) == (0o700, 0o600)
+    assert _mode(file) == 0o600
     assert file.read_bytes() == b"memories"
+
+
+@pytest.mark.parametrize("name", [".keepclue", ".mnemo"])
+def test_the_folder_of_an_earlier_release_is_closed_to_others(tmp_path, monkeypatch, name):
+    home = tmp_path / name
+    (home / "data").mkdir(parents=True)
+    home.chmod(0o755)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    Config.from_env()
+    assert _mode(home) == 0o700
+
+
+def test_a_folder_the_user_chose_keeps_its_access(tmp_path, monkeypatch):
+    """It may be a volume or a project, with other things in and beside it."""
+    volume = tmp_path / "volume"
+    volume.mkdir()
+    for folder in (tmp_path, volume):
+        folder.chmod(0o775)
+    monkeypatch.setenv("KEEPCLUE_DATA_DIR", str(volume))
+    Config.from_env()
+    assert (_mode(tmp_path), _mode(volume)) == (0o775, 0o775)
 
 
 def test_access_the_owner_gave_up_is_not_returned(tmp_path):
@@ -42,7 +62,7 @@ def test_a_volume_without_permissions_still_works(tmp_path, monkeypatch, caplog)
         raise PermissionError("not supported")
 
     monkeypatch.setattr(type(directory), "chmod", refuse)
-    private_directory(directory)
+    close_to_others(directory)
     assert "cannot restrict access" in caplog.text
 
 

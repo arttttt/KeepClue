@@ -15,11 +15,9 @@ from keepclue.adapters.mcp.launcher import ensure_service_running
 from keepclue.adapters.mcp.run_paths import connectors_dir, run_dir
 from keepclue.adapters.session.in_process_session_provider import InProcessSessionProvider
 from keepclue.adapters.session.meta_session_provider import SESSION_META_KEY
+from keepclue.adapters.private_files import private_directory
 from keepclue.infrastructure.config import Config
 from keepclue.infrastructure.package_version import installed_version
-from keepclue.infrastructure.private_files import private_directory
-
-_MAX_REASON = 300  # characters; an agent reads this line
 
 
 def _profile() -> dict:
@@ -39,8 +37,7 @@ def _profile() -> dict:
 
 
 def _one_line(error: Exception) -> str:
-    text = " ".join(str(error).split()) or type(error).__name__
-    return text if len(text) <= _MAX_REASON else text[: _MAX_REASON - 1] + "…"
+    return " ".join(str(error).split()) or type(error).__name__
 
 
 def main() -> None:

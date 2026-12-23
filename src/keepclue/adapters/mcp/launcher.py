@@ -16,11 +16,9 @@ import time
 
 from keepclue.adapters.mcp.run_paths import run_dir as _run_dir
 from keepclue.adapters.mcp.service_lock import service_lock
+from keepclue.adapters.private_files import private_directory, private_file
 from keepclue.infrastructure.config import Config
 from keepclue.infrastructure.paths import child_environment
-from keepclue.infrastructure.private_files import private_directory
-
-_READY_TIMEOUT = 30.0
 
 
 def ensure_service_running(config: Config) -> None:
@@ -32,6 +30,7 @@ def ensure_service_running(config: Config) -> None:
         if _is_listening(config.host, config.port):
             return  # another connector brought it up while we waited for the lock
         pid_file = run_dir / "service.pid"
+        private_file(pid_file)
         proc = _spawn_service(config)
         pid_file.write_text(str(proc.pid))
         # Hold the lock until the service binds the port, so a burst spawns exactly one
@@ -68,7 +67,9 @@ def _spawn_service(config: Config) -> subprocess.Popen:
     be working in a repository nobody has reviewed, so nothing may be picked up from its
     directory: ``-I`` keeps it off the import path, and the service runs elsewhere."""
     run_dir = _run_dir(config)
-    log = open(run_dir / "service.log", "a")
+    log_file = run_dir / "service.log"
+    private_file(log_file)
+    log = open(log_file, "a")
     try:
         proc = subprocess.Popen(
             [sys.executable, "-I", "-c", "from keepclue.adapters.mcp.service import main; main()"],
@@ -89,7 +90,7 @@ def _spawn_service(config: Config) -> subprocess.Popen:
 
 
 def _wait_until_listening(
-    proc: subprocess.Popen, host: str, port: int, timeout: float = _READY_TIMEOUT
+    proc: subprocess.Popen, host: str, port: int, timeout: float
 ) -> None:
     deadline = time.time() + timeout
     while time.time() < deadline:

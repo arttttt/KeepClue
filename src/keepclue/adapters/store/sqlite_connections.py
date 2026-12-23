@@ -19,8 +19,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from keepclue.adapters.private_files import private_file
 from keepclue.adapters.store.sqlite_vec_extension import load_sqlite_vec
-from keepclue.infrastructure.private_files import private_file
 
 
 class SqliteConnections:
