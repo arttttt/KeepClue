@@ -25,6 +25,17 @@ def test_an_existing_file_is_closed_to_others_and_keeps_its_content(tmp_path):
     assert file.read_bytes() == b"memories"
 
 
+def test_what_a_link_leads_to_keeps_its_access(tmp_path):
+    shared, link, dangling = (tmp_path / name for name in ("shared.log", "a.log", "b.log"))
+    shared.touch()
+    shared.chmod(0o664)
+    link.symlink_to(shared)
+    dangling.symlink_to(tmp_path / "not-there-yet")
+    private_file(link)
+    private_file(dangling)
+    assert _mode(shared) == 0o664
+
+
 @pytest.mark.parametrize("name", [".keepclue", ".mnemo"])
 def test_the_folder_of_an_earlier_release_is_closed_to_others(tmp_path, monkeypatch, name):
     home = tmp_path / name

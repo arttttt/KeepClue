@@ -24,7 +24,9 @@ def private_file(path: Path) -> None:
     try:
         os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
     except FileExistsError:
-        close_to_others(path)
+        # A link leads to something the user keeps elsewhere: a shared log, /dev/null.
+        if path.is_file() and not path.is_symlink():
+            close_to_others(path)
 
 
 def close_to_others(path: Path) -> None:
