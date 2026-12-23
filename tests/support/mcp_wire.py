@@ -8,10 +8,13 @@ from __future__ import annotations
 
 import json
 import os
-import sys
+import sysconfig
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[2] / "src"
+
+# The connector as an agent starts it: the command installed next to this interpreter.
+CONNECTOR = str(Path(sysconfig.get_path("scripts")) / "keepclue-mcp")
 
 
 def answer_text(result) -> str:
@@ -23,7 +26,7 @@ def answer_text(result) -> str:
 
 
 def service_env(host: str, port: int, data_dir) -> dict:
-    """Env for a `mnemo-service` / `mnemo-mcp` subprocess (offline: SQLite + hash embedder)."""
+    """Env for a service or connector subprocess (offline: SQLite + hash embedder)."""
     return {
         **os.environ,
         "PYTHONPATH": str(SRC),
@@ -53,18 +56,17 @@ async def over_http(url: str, act):
 
 
 def proxy_params(host: str, port: int, data_dir):
-    """How a stdio MCP client launches a `mnemo-mcp` proxy pointed at ``host:port``."""
+    """How a stdio MCP client launches a connector pointed at ``host:port``."""
     from mcp.client.stdio import StdioServerParameters
 
     return StdioServerParameters(
-        command=sys.executable,
-        args=["-c", "from mnemo.adapters.mcp.proxy import main; main()"],
+        command=CONNECTOR,
         env=service_env(host, port, data_dir),
     )
 
 
 async def through_proxy(host: str, port: int, data_dir, act):
-    """Run ``act(session)`` in one stdio client session through a `mnemo-mcp` proxy process
+    """Run ``act(session)`` in one stdio client session through a connector process
     pointed at ``host:port``."""
     from mcp.client.session import ClientSession
     from mcp.client.stdio import stdio_client

@@ -5,8 +5,6 @@ Exercises BOTH components together along the full agent path: a stdio MCP client
 store, and back.
 """
 import os
-import sys
-from pathlib import Path
 
 import pytest
 
@@ -14,25 +12,8 @@ pytest.importorskip("mcp")
 pytest.importorskip("uvicorn")
 pytest.importorskip("sqlite_vec")
 
-_SRC = Path(__file__).resolve().parents[2] / "src"
-
 from tests.support.mcp_wire import answer_text as _text  # noqa: E402 — after the skips
-
-
-def _proxy_params(host: str, port: int, data_dir):
-    from mcp.client.stdio import StdioServerParameters
-
-    return StdioServerParameters(
-        command=sys.executable,
-        args=["-c", "from mnemo.adapters.mcp.proxy import main; main()"],
-        env={
-            **os.environ,
-            "PYTHONPATH": str(_SRC),
-            "MNEMO_DATA_DIR": str(data_dir),
-            "MNEMO_HOST": host,
-            "MNEMO_PORT": str(port),
-        },
-    )
+from tests.support.mcp_wire import proxy_params  # noqa: E402
 
 
 def test_proxy_forwards_agent_calls_to_the_service(service, tmp_path):
@@ -44,7 +25,7 @@ def test_proxy_forwards_agent_calls_to_the_service(service, tmp_path):
         from mcp.client.session import ClientSession
         from mcp.client.stdio import stdio_client
 
-        async with stdio_client(_proxy_params(host, port, tmp_path)) as (read, write):
+        async with stdio_client(proxy_params(host, port, tmp_path)) as (read, write):
             async with ClientSession(read, write) as session:
                 await session.initialize()
 
@@ -68,7 +49,7 @@ async def _proxy_create_project(host: str, port: int, data_dir, slug: str) -> No
     from mcp.client.session import ClientSession
     from mcp.client.stdio import stdio_client
 
-    async with stdio_client(_proxy_params(host, port, data_dir)) as (read, write):
+    async with stdio_client(proxy_params(host, port, data_dir)) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
             await session.call_tool("create_project", {"name": slug})
@@ -79,7 +60,7 @@ async def _proxy_writes(host: str, port: int, data_dir, contents: list[str]) -> 
     from mcp.client.session import ClientSession
     from mcp.client.stdio import stdio_client
 
-    async with stdio_client(_proxy_params(host, port, data_dir)) as (read, write):
+    async with stdio_client(proxy_params(host, port, data_dir)) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
             for content in contents:
@@ -117,25 +98,11 @@ def test_proxy_spawns_the_service_when_down(free_tcp_port, tmp_path):
     data_dir = tmp_path / "data"
     pidfile = data_dir.parent / "run" / "service.pid"  # ~/.mnemo/run mirror
 
-    env = {
-        **os.environ,
-        "PYTHONPATH": str(_SRC),
-        "MNEMO_EMBEDDER": "hash",
-        "MNEMO_DATA_DIR": str(data_dir),
-        "MNEMO_HOST": host,
-        "MNEMO_PORT": str(port),
-    }
-
     async def flow():
         from mcp.client.session import ClientSession
-        from mcp.client.stdio import StdioServerParameters, stdio_client
+        from mcp.client.stdio import stdio_client
 
-        params = StdioServerParameters(
-            command=sys.executable,
-            args=["-c", "from mnemo.adapters.mcp.proxy import main; main()"],
-            env=env,
-        )
-        async with stdio_client(params) as (read, write):
+        async with stdio_client(proxy_params(host, port, data_dir)) as (read, write):
             async with ClientSession(read, write) as session:
                 await session.initialize()
                 await session.call_tool("create_project", {"name": "api"})
@@ -169,14 +136,6 @@ def test_proxy_reconnects_after_the_service_is_killed(free_tcp_port, tmp_path):
     host, port = "127.0.0.1", free_tcp_port
     data_dir = tmp_path / "data"
     pidfile = data_dir.parent / "run" / "service.pid"
-    env = {
-        **os.environ,
-        "PYTHONPATH": str(_SRC),
-        "MNEMO_EMBEDDER": "hash",
-        "MNEMO_DATA_DIR": str(data_dir),
-        "MNEMO_HOST": host,
-        "MNEMO_PORT": str(port),
-    }
 
     def _kill_service():
         if pidfile.exists():
@@ -197,14 +156,9 @@ def test_proxy_reconnects_after_the_service_is_killed(free_tcp_port, tmp_path):
 
     async def flow():
         from mcp.client.session import ClientSession
-        from mcp.client.stdio import StdioServerParameters, stdio_client
+        from mcp.client.stdio import stdio_client
 
-        params = StdioServerParameters(
-            command=sys.executable,
-            args=["-c", "from mnemo.adapters.mcp.proxy import main; main()"],
-            env=env,
-        )
-        async with stdio_client(params) as (read, write):
+        async with stdio_client(proxy_params(host, port, data_dir)) as (read, write):
             async with ClientSession(read, write) as session:
                 await session.initialize()
                 # Registered before the kill; it must survive the respawn (persisted),

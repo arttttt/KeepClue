@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.support.stdio_agent import StdioAgent
 from tools.build_bundle import target
 
 
@@ -83,7 +84,9 @@ def test_install_and_update_release_without_project_or_system_python(tmp_path, i
     assert active.name == version
     runtime = active / "python/bin/python3.13"
     run(runtime, "-I", "-c", "import llama_cpp, onnxruntime, sqlite_vec, mnemo.adapters.mcp.service")
-    run("keepclue-mcp", stdin="")
+    with StdioAgent(install_env, command=str(prefix / "bin/keepclue-mcp"), cwd=tmp_path) as agent:
+        assert agent.shake_hands()["serverInfo"] == {"name": "keepclue", "version": version}
+        assert agent.request("tools/list")["result"]["tools"]
     # The detached service can outlive the connector. Wait for its lease to end
     # before testing the separate, controlled lock held across the update below.
     deadline = time.monotonic() + 15
