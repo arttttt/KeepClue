@@ -67,6 +67,13 @@ def _tool_error(answer: dict) -> str:
     return block["text"]
 
 
+def _wait_until(condition) -> None:
+    deadline = time.monotonic() + 15
+    while not condition():
+        assert time.monotonic() < deadline, "waited in vain"
+        time.sleep(0.05)
+
+
 def _stop_service(run_dir: Path) -> None:
     try:
         os.kill(int((run_dir / "service.pid").read_text()), signal.SIGKILL)
@@ -300,13 +307,11 @@ def test_a_start_under_way_is_completed(free_tcp_port, tmp_path, leave):
     with StdioAgent(env, command=command) as agent:
         agent.shake_hands()
         agent.send(id=1, method="tools/call", params=_CALL)
-        time.sleep(0.5)
-        assert int((tmp_path / "group").read_text()) != os.getpgid(agent.process.pid)
+        group = tmp_path / "group"
+        _wait_until(lambda: group.exists() and group.read_text().endswith("\n"))
+        assert int(group.read_text()) != os.getpgid(agent.process.pid)
         leave(agent)
-        deadline = time.monotonic() + 10
-        while not (tmp_path / "completed").exists():
-            assert time.monotonic() < deadline, "the start was cut short"
-            time.sleep(0.1)
+        _wait_until((tmp_path / "completed").exists)  # not cut short
 
 
 def _installed_connector(folder: Path) -> tuple[Path, Path]:
@@ -324,6 +329,8 @@ def _installed_connector(folder: Path) -> tuple[Path, Path]:
 def test_a_version_an_update_has_just_deleted_does_not_run(free_tcp_port, tmp_path):
     command, interpreter = _installed_connector(tmp_path)
     env = service_env("127.0.0.1", free_tcp_port, tmp_path / "data")
+    # The system checks a new program when it first runs; that must not use up the wait below.
+    subprocess.run([command, "--version"], env=env, stdout=subprocess.DEVNULL, check=True)
     with interpreter.open("r") as update:
         fcntl.flock(update, fcntl.LOCK_EX)
         with subprocess.Popen([command], env=env, stdin=subprocess.PIPE,
