@@ -12,6 +12,9 @@ use crate::agent_protocol::{self, Call, Generation, MODERN_VERSION, SERVER_INFO_
 
 const CLIENT_CAPABILITIES_KEY: &str = "io.modelcontextprotocol/clientCapabilities";
 
+/// Always the same: a connection carries a single request.
+const REQUEST_ID: &str = "1";
+
 /// What a result of the modern protocol has and older agents do not know.
 const MODERN_MEMBERS: [&str; 3] = ["resultType", "ttlMs", "cacheScope"];
 
@@ -49,7 +52,8 @@ pub fn request(call: &agent_protocol::Request, session: &Session) -> ServiceRequ
             ("tools/call", Some(name.clone()), params)
         }
     };
-    let body = format!(r#"{{"jsonrpc":"2.0","id":1,"method":"{method}","params":{params}}}"#);
+    let body =
+        format!(r#"{{"jsonrpc":"2.0","id":{REQUEST_ID},"method":"{method}","params":{params}}}"#);
     ServiceRequest { method, tool, body: body.into() }
 }
 
@@ -61,15 +65,18 @@ pub fn answer(call: &Call, body: &[u8], is_event_stream: bool) -> Option<String>
         return None;
     }
     let message: Answer = serde_json::from_str(&message).ok()?;
+    if message.id.map(RawValue::get) != Some(REQUEST_ID) {
+        return None; // from a program that was not asked what we asked
+    }
     match message {
-        Answer { jsonrpc: Some("2.0"), result: Some(result), error: None } => {
+        Answer { jsonrpc: Some("2.0"), result: Some(result), error: None, .. } => {
             let result = match call.generation {
                 Generation::Modern => Cow::Borrowed(result.get()),
                 Generation::Handshake => Cow::Owned(without_modern_members(result)?),
             };
             Some(agent_protocol::answer(&call.id, "result", &result))
         }
-        Answer { jsonrpc: Some("2.0"), result: None, error: Some(error) } => {
+        Answer { jsonrpc: Some("2.0"), result: None, error: Some(error), .. } => {
             Some(agent_protocol::answer(&call.id, "error", error.get()))
         }
         _ => None,
@@ -79,6 +86,8 @@ pub fn answer(call: &Call, body: &[u8], is_event_stream: bool) -> Option<String>
 #[derive(Deserialize)]
 struct Answer<'a> {
     jsonrpc: Option<&'a str>,
+    #[serde(borrow)]
+    id: Option<&'a RawValue>,
     #[serde(borrow)]
     result: Option<&'a RawValue>,
     #[serde(borrow)]
@@ -164,7 +173,16 @@ mod tests {
 
     #[test]
     fn anything_else_is_not_an_answer() {
-        for body in ["", "<html>", "[]", "{}", r#"{"result":{}}"#, r#"{"jsonrpc":"2.0","id":1}"#] {
+        for body in [
+            "",
+            "<html>",
+            "[]",
+            "{}",
+            r#"{"id":1,"result":{}}"#,
+            r#"{"jsonrpc":"2.0","id":1}"#,
+            r#"{"jsonrpc":"2.0","result":{}}"#,
+            r#"{"jsonrpc":"2.0","id":77,"error":{}}"#,
+        ] {
             assert_eq!(read(Generation::Handshake, body, false), None, "{body}");
         }
     }

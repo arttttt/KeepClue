@@ -16,10 +16,12 @@ Concrete choices for v1, with the rationale and the alternatives considered.
 
 ## Connector: **Rust** (`connector/`)
 
-- **Why:** one copy runs for every agent, and a Python one takes 56–62 MB of memory each; this one takes about 4 MB.
+- **Why:** one copy runs for every agent, and a Python one takes 56–62 MB of memory each; this one takes 1–3 MB.
   Everything that exists once — the service, the CLI, the settings — stays in Python.
-- **Libraries:** `tokio` (one thread), `hyper` (HTTP/1 client), `serde`/`serde_json`. No MCP SDK: the connector passes
-  two methods on without looking into them and answers the few others itself. `unsafe` code is forbidden.
+- **Libraries:** `tokio` (one thread), `hyper` with its `http-body-util` and `bytes` (HTTP/1 client),
+  `serde`/`serde_json`, `dlmalloc` (the allocator of macOS would keep the memory of large answers). No MCP SDK: the
+  connector passes two methods on without looking into them and answers the few others itself. Our own code has no
+  `unsafe`.
 
 ## Store (embedded): **SQLite + `sqlite-vec` + FTS5**
 

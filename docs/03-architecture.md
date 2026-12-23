@@ -14,7 +14,7 @@ embedded embedder. Agents connect to it through thin shims. The optional generat
        │ MCP            │ MCP                   │ MCP
    ┌───▼────┐       ┌───▼────┐              ┌───▼────┐
    │keepclue│       │keepclue│     ...      │keepclue│   ← thin stdio connectors (Rust,
-   │  -mcp  │       │  -mcp  │              │  -mcp  │      ~4 MB each, no embedder/store)
+   │  -mcp  │       │  -mcp  │              │  -mcp  │      1–3 MB each, no embedder/store)
    └───┬────┘       └───┬────┘              └───┬────┘
        └────────────────┼───────────────────────┘
                         │ HTTP/streamable‑http (localhost)
@@ -43,7 +43,7 @@ embedded embedder. Agents connect to it through thin shims. The optional generat
 - Configure each client to run the installed `keepclue-mcp` executable.
 - A **stdio** process, one per agent, living in the agent's own process tree. It answers the handshake itself and
   passes `tools/list` and `tools/call` to the shared service over streamable‑http, arguments and results unchanged.
-  No embedder/store — ~4 MB, which is why it is the one part not written in Python.
+  No embedder/store — 1–3 MB, which is why it is the one part not written in Python.
 - **Knows no settings of its own**: on launch it asks `keepclue-launcher`, a short Python process, where the service
   is and how to introduce itself.
 - **Starts the service** on the agent's first request if it is not up, again through `keepclue-launcher`

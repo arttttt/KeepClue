@@ -39,9 +39,8 @@ impl Output {
         let (messages, queue) = mpsc::channel::<String>();
         let writer = thread::spawn(move || {
             let mut stdout = std::io::stdout().lock();
-            for mut message in queue {
-                message.push('\n');
-                let written = stdout.write_all(message.as_bytes());
+            for message in queue {
+                let written = stdout.write_all(&one_line(message));
                 if written.and_then(|()| stdout.flush()).is_err() {
                     return; // the agent has stopped reading; its stdin closes next
                 }
@@ -60,4 +59,18 @@ impl Output {
         drop(self.messages);
         let _ = self.writer.join();
     }
+}
+
+/// JSON may be laid out over several lines, but here a line break ends the message: whoever
+/// answers for the service could pass off the next line as a message of its own. Inside
+/// JSON strings line breaks are always escaped, so these are only layout.
+fn one_line(message: String) -> Vec<u8> {
+    let mut line = message.into_bytes();
+    for byte in &mut line {
+        if matches!(byte, b'\n' | b'\r') {
+            *byte = b' ';
+        }
+    }
+    line.push(b'\n');
+    line
 }

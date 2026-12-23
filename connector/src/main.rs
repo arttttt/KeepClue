@@ -19,6 +19,11 @@ use relay::Relay;
 use service_client::ServiceClient;
 use service_protocol::Session;
 
+/// The allocator of macOS keeps the pages of large answers after they are freed, and the
+/// connector would grow to several times its size.
+#[global_allocator]
+static ALLOCATOR: dlmalloc::GlobalDlmalloc = dlmalloc::GlobalDlmalloc;
+
 fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,

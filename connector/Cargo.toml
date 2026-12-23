@@ -13,6 +13,7 @@ path = "src/main.rs"
 
 [dependencies]
 bytes = "1"
+dlmalloc = { version = "0.2", features = ["global"] }
 http-body-util = "0.1"
 hyper = { version = "1", features = ["client", "http1"] }
 serde = { version = "1", features = ["derive"] }

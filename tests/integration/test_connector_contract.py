@@ -65,6 +65,16 @@ def test_the_handshake_agrees_on_a_version_and_offers_only_tools(agent, asked, a
     assert set(result) == {"protocolVersion", "capabilities", "serverInfo", "instructions"}
 
 
+@pytest.mark.parametrize("version", [MODERN, LATEST_HANDSHAKE])
+def test_the_handshake_ignores_the_version_of_the_other_protocol(agent, version):
+    """An agent that speaks both protocols may put the ``_meta`` of the one on the other."""
+    answer = agent.request("initialize", {
+        "protocolVersion": LATEST_HANDSHAKE, "capabilities": {},
+        "clientInfo": {"name": "test-agent", "version": "1"}, "_meta": envelope(version),
+    })
+    assert answer["result"]["protocolVersion"] == LATEST_HANDSHAKE
+
+
 def test_requests_the_connector_answers_itself(agent):
     agent.shake_hands()
     assert agent.request("ping")["result"] == {}
@@ -121,6 +131,15 @@ def test_text_reaches_the_store_and_returns_unchanged(agent):
         "name": "create_project", "arguments": {"name": "api", "description": description},
     })
     assert created["result"]["structuredContent"]["description"] == description
+
+
+def test_a_broken_character_does_not_leave_the_request_unanswered(agent):
+    agent.shake_hands()
+    agent.send_line(
+        b'{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"create_project",'
+        b'"arguments":{"name":"api","description":"caf\xe9"}}}'
+    )
+    assert agent.receive()["result"]["structuredContent"]["description"] == "caf\ufffd"
 
 
 def test_the_protocol_without_a_handshake(agent):

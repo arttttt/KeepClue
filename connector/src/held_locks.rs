@@ -25,7 +25,7 @@ pub fn lock_version(program: &Path) -> Result<Option<File>, String> {
     };
     interpreter.lock_shared().map_err(failed)?;
     if is_deleted(&interpreter).map_err(failed)? {
-        return Err("This KeepClue version was removed by an update. Reconnect the agent.".into());
+        return Err("This KeepClue version was removed by an update.".into());
     }
     Ok(Some(interpreter))
 }

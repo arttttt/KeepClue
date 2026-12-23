@@ -48,10 +48,11 @@ the heavy parts load **once** in the shared service, with thin connectors — ne
 | **Recall with generation** | Generator loaded for the request | Depends on weights and context length |
 
 Measured on real hardware (single‑user): with the chosen **pplx int8** embedder, **service `S` ≈ 1.2 GB**
-(Python runtime + embedded SQLite store + the loaded embedder ~1.1 GB), **connector `c` ≈ 4 MB** (a Rust
-program; physical footprint on macOS arm64 after thousands of calls). The store is **brute‑force `sqlite-vec` +
-FTS5** — no ANN/HNSW index. So 10 agents ≈ `1200 + 4·10 = 1.24 GB`, vs `1200·10 = 12 GB` if each agent ran its
-own server — the shared embedder is the decisive saving; the `c·N` tail is negligible.
+(Python runtime + embedded SQLite store + the loaded embedder ~1.1 GB), **connector `c` ≈ 1–3 MB** (a Rust
+program; physical footprint on macOS arm64 after thousands of calls, depending on the size of the answers). The
+store is **brute‑force `sqlite-vec` + FTS5** — no ANN/HNSW index. So 10 agents ≈ `1200 + 3·10 = 1.23 GB`, vs
+`1200·10 = 12 GB` if each agent ran its own server — the shared embedder is the decisive saving; the `c·N` tail
+is negligible.
 
 **The embedder is a pool of `KEEPCLUE_EMBED_WORKERS` independent instances** (default **1**, so the `S` above
 is the single‑instance figure). Raising it gives *real* parallel encoding — the background embed workers and
@@ -80,7 +81,7 @@ KEEPCLUE_RERANKER=off
 KEEPCLUE_RERANK_TOP_K=20
 KEEPCLUE_RERANKER_FILE=*Q8_0.gguf              # GGUF glob in the repo
 KEEPCLUE_RERANKER_REVISION=<commit>            # optional override; the default bge is pinned in code, custom HF repos require this
-KEEPCLUE_GENERATOR=unsloth/gemma-4-E2B-it-qat-GGUF  # synthesis generator GGUF repo/path, or "off"
+KEEPCLUE_GENERATOR=unsloth/gemma-4-E2B-it-qat-GGUF  # synthesis generator: GGUF repo, absolute path or "off"
 KEEPCLUE_GENERATOR_REVISION=<commit>            # optional override; default Gemma is pinned in code, custom HF repos require this
 KEEPCLUE_GENERATOR_FILE=*UD-Q4_K_XL.gguf       # GGUF glob in the repo (QAT, near-lossless Q4)
 KEEPCLUE_GENERATOR_CONTEXT=65536               # generator n_ctx (holds the recall bundle + answer)

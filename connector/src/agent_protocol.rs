@@ -94,8 +94,10 @@ type Object<'a> = BTreeMap<Cow<'a, str>, &'a RawValue>;
 
 /// Decide what to do with one line from the agent.
 pub fn read(line: &[u8], server: &Server) -> Action {
+    // One broken character must not leave the agent waiting for an answer.
+    let line = String::from_utf8_lossy(line);
     // A line that is not a well-formed message gets no answer: there is no id to answer to.
-    let Some(message) = parse_message(line) else {
+    let Some(message) = parse_message(&line) else {
         return Action::Ignore;
     };
     let Some(method) = message.method else {
@@ -112,6 +114,10 @@ pub fn read(line: &[u8], server: &Server) -> Action {
     let Some(id) = Id::parse(id) else {
         return Action::Ignore;
     };
+    // Asks for a handshake by itself, even if an agent that knows both ways adds a version.
+    if method == "initialize" {
+        return local(&id, initialize(&params, server));
+    }
     let generation = match generation(&params) {
         Ok(generation) => generation,
         Err(refusal) => return Action::Answer(error(&id, refusal)),
@@ -119,7 +125,6 @@ pub fn read(line: &[u8], server: &Server) -> Action {
     match (method.as_ref(), generation) {
         ("tools/list", _) => forward(id, generation, list_tools(&params)),
         ("tools/call", _) => forward(id, generation, call_tool(&params)),
-        ("initialize", Generation::Handshake) => local(&id, initialize(&params, server)),
         ("ping", Generation::Handshake) => local(&id, Ok(json!({}))),
         ("server/discover", Generation::Modern) => local(&id, Ok(discover(server))),
         _ => local(&id, Err(Refusal::unknown_method(&method))),
@@ -149,12 +154,12 @@ pub fn answer(id: &Id, member: &str, value: &str) -> String {
     format!(r#"{{"jsonrpc":"2.0","id":{id},"{member}":{value}}}"#)
 }
 
-fn parse_message(line: &[u8]) -> Option<Message<'_>> {
+fn parse_message(line: &str) -> Option<Message<'_>> {
     // A sequence would also fill the struct, member by member.
-    if !line.trim_ascii_start().starts_with(b"{") {
+    if !line.trim_start().starts_with('{') {
         return None;
     }
-    let message: Message = serde_json::from_slice(line).ok()?;
+    let message: Message = serde_json::from_str(line).ok()?;
     (message.jsonrpc.as_deref() == Some("2.0")).then_some(message)
 }
 
