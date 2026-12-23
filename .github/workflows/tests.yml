@@ -28,25 +28,18 @@ permissions:
 jobs:
   test:
     if: github.event.action != 'closed'
-    name: ${{ matrix.os }} · Python ${{ matrix.python }}
-    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.target || 'source' }} · Python ${{ matrix.python }}
+    runs-on: ${{ matrix.target == 'macos-arm64' && 'macos-15' || matrix.target == 'linux-arm64' && 'ubuntu-22.04-arm' || 'ubuntu-22.04' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
+        python: ["3.13"]
+        # An archive is built and tried on its own platform. GitHub has few macOS runners and
+        # their queue is long, so only a release or a manual run waits for one.
+        target: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["linux-x86_64", "linux-arm64", "macos-arm64"]' || '["linux-x86_64", "linux-arm64"]') }}
         include:
-          # Source compatibility on the oldest supported Python, then native release hosts.
-          - os: ubuntu-latest
-            python: "3.10"
-          - os: ubuntu-22.04
-            python: "3.13"
-            target: linux-x86_64
-          - os: ubuntu-22.04-arm
-            python: "3.13"
-            target: linux-arm64
-          - os: macos-15
-            python: "3.13"
-            target: macos-arm64
+          - python: "3.10" # source compatibility with the oldest supported Python, no archive
     env:
       # Use uv's own Python builds, never an interpreter preinstalled on the runner: the store
       # loads sqlite-vec as a SQLite extension, and some builds (the macOS runner's Python
@@ -86,12 +79,17 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked --extra dev
 
-      # The default pytest options deselect the heavy tests that download model weights.
+      # The whole suite runs on Linux x86_64. The other platforms repeat only what depends on
+      # the system: processes, signals and file locks. The default pytest options deselect the
+      # heavy tests that download model weights.
       - name: Run tests
         shell: bash # runs with -o pipefail, so pytest's exit status survives the tee
         env:
           COLUMNS: "250" # keep pytest's one-line failure summaries from being cut short
-        run: uv run --locked --extra dev pytest 2>&1 | tee pytest.log
+          TESTS: ${{ endsWith(matrix.target, 'arm64') && 'tests/integration/test_idle_exit.py tests/integration/test_launcher.py tests/integration/test_service_control.py' || '' }}
+        run: |
+          # shellcheck disable=SC2086 # a list of files, or nothing for the whole suite
+          uv run --locked --extra dev pytest $TESTS 2>&1 | tee pytest.log
 
       # Surface the failed tests without the job log. GitHub shows at most 10 annotations per
       # step, so the first one states the count and the job summary lists every failure.
