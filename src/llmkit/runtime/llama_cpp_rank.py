@@ -45,8 +45,8 @@ class LlamaCppRerankRuntime:
             from llama_cpp import Llama
         except ImportError as exc:
             raise RuntimeError(
-                "llama-cpp-python is a required mnemo dependency but is not importable — "
-                "reinstall mnemo"
+                "llama-cpp-python is a required KeepClue dependency but is not importable — "
+                "reinstall KeepClue"
             ) from exc
 
         src = self._source

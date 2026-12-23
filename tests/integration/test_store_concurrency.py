@@ -5,10 +5,10 @@ precursor to the full multi-agent service stress).
 """
 import concurrent.futures as cf
 
-from mnemo.adapters.embedding.hash_embedder import HashEmbedder
-from mnemo.application.retrieval import Retrieval
-from mnemo.application.search_criteria import SearchCriteria
-from mnemo.domain.memory import Memory
+from keepclue.adapters.embedding.hash_embedder import HashEmbedder
+from keepclue.application.retrieval import Retrieval
+from keepclue.application.search_criteria import SearchCriteria
+from keepclue.domain.memory import Memory
 from tests.support.sqlite_store import open_store
 
 _ALL = SearchCriteria(scope="all")

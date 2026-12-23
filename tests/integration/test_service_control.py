@@ -6,15 +6,15 @@ import sys
 import threading
 import time
 
-from mnemo.adapters.mcp.run_paths import run_dir
-from mnemo.adapters.mcp.service_control import stop_service
-from mnemo.adapters.mcp.service_lock import service_lock
-from mnemo.infrastructure.config import Config
+from keepclue.adapters.mcp.run_paths import run_dir
+from keepclue.adapters.mcp.service_control import stop_service
+from keepclue.adapters.mcp.service_lock import service_lock
+from keepclue.infrastructure.config import Config
 
 
 def _config(tmp_path, monkeypatch) -> Config:
-    monkeypatch.setenv("MNEMO_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("MNEMO_EMBEDDER", "hash")
+    monkeypatch.setenv("KEEPCLUE_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("KEEPCLUE_EMBEDDER", "hash")
     return Config.from_env()
 
 

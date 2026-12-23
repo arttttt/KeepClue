@@ -1,4 +1,4 @@
-"""Bundle a uv-managed interpreter and a locked, non-editable mnemo installation."""
+"""Bundle a uv-managed interpreter and a locked, non-editable KeepClue installation."""
 
 import io
 import platform
@@ -38,10 +38,11 @@ def build() -> None:
     packages = Path(sysconfig.get_path("purelib"))
     if sys.version_info[:2] != (3, 13) or sys.prefix == sys.base_prefix:
         raise SystemExit("Build in a uv-managed Python 3.13 virtual environment")
-    if not (packages / "mnemo/adapters/cli/app.py").is_file():
+    if not (packages / "keepclue/adapters/cli/app.py").is_file():
         raise SystemExit("Run uv sync --locked --no-editable before packaging")
 
     name = target(platform.system(), platform.machine())
+    # The archive and its top folder keep the old name: installed updaters look for it.
     output = ROOT / "dist" / f"mnemo-{name}.tar.gz"
     output.parent.mkdir(exist_ok=True)
     library = Path("lib/python3.13")
@@ -61,7 +62,7 @@ def build() -> None:
         add(ROOT / "tools/bundle/activate.py", Path("activate.py"))
         add(ROOT / "install.sh", Path("install.sh"))
         add(ROOT / "LICENSE", Path("LICENSE"))
-        for entry in distribution("mnemo").entry_points:
+        for entry in distribution("keepclue").entry_points:
             if entry.group == "console_scripts":
                 add(ROOT / "tools/bundle/launch.sh", Path("bin") / entry.name)
         if platform.system() == "Linux":  # the installer refuses an older system

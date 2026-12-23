@@ -3,7 +3,7 @@ import pytest
 
 typer = pytest.importorskip("typer")
 
-from mnemo.adapters.cli.confirmation import confirm_or_abort
+from keepclue.adapters.cli.confirmation import confirm_or_abort
 
 
 def test_assume_yes_confirms_without_prompting(monkeypatch):

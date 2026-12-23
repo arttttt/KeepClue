@@ -131,7 +131,7 @@ A whole project is the unit of bulk deletion (`delete_project`); there is no per
 Clients that load tools on demand (Claude Code, Codex) show the model little more than tool names and the
 **server instructions** up front, and OpenCode puts the instructions into its system prompt. So KeepClue sends
 instructions that say *when* to `search` and when to `remember`; how each tool works stays in its own description
-(`src/mnemo/adapters/mcp/instructions.py`). The per‑agent proxy answers `initialize` itself, so the proxy sends
+(`src/keepclue/adapters/mcp/instructions.py`). The per‑agent proxy answers `initialize` itself, so the proxy sends
 them; the service sends the same text to clients that connect to it directly. They are static text about KeepClue —
 no memory is injected.
 

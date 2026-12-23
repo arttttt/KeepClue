@@ -10,7 +10,7 @@ fetch_asset() {
     fi
 }
 
-install_mnemo() {
+install_keepclue() {
     case "$#" in
         0) ;;
         1) if [ "$1" != "--clean" ]; then echo "Usage: install.sh [--clean]" >&2; exit 2; fi ;;
@@ -67,4 +67,4 @@ install_mnemo() {
     mnemo/python/bin/python3.13 -I mnemo/activate.py "$digest" "$@"
 }
 
-install_mnemo "$@"
+install_keepclue "$@"

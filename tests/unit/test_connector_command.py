@@ -1,7 +1,7 @@
 """connector_command resolves an absolute launch argv for the connector."""
 import shutil
 
-from mnemo.adapters.setup.connector_command import connector_command
+from keepclue.adapters.setup.connector_command import connector_command
 
 
 def test_uses_absolute_path_when_on_path(monkeypatch):

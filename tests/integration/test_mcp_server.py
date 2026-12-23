@@ -5,12 +5,12 @@ import pytest
 pytest.importorskip("mcp")
 pytest.importorskip("sqlite_vec")
 
-from mnemo.adapters.mcp.server import build_mcp
-from mnemo.application.fusion.fuser import Fuser
-from mnemo.application.use_cases.recall_project import RecallProjectUseCaseImpl
-from mnemo.domain.memory_type import MemoryType
-from mnemo.infrastructure.composition import build_container
-from mnemo.infrastructure.config import Config
+from keepclue.adapters.mcp.server import build_mcp
+from keepclue.application.fusion.fuser import Fuser
+from keepclue.application.use_cases.recall_project import RecallProjectUseCaseImpl
+from keepclue.domain.memory_type import MemoryType
+from keepclue.infrastructure.composition import build_container
+from keepclue.infrastructure.config import Config
 
 
 def _container(tmp_path):
@@ -246,11 +246,11 @@ def test_mcp_remember_rejects_over_window_content(tmp_path):
     silent truncation — so the calling agent can split and retry."""
     from mcp.server.mcpserver.exceptions import ToolError
 
-    from mnemo.adapters.embedding.hash_embedder import HashEmbedder
-    from mnemo.adapters.embedding.sync_embedding_scheduler import SyncEmbeddingScheduler
-    from mnemo.adapters.session.in_process_session_provider import InProcessSessionProvider
-    from mnemo.application.project_gate import ProjectGate
-    from mnemo.application.use_cases.remember_memory import RememberMemoryUseCaseImpl
+    from keepclue.adapters.embedding.hash_embedder import HashEmbedder
+    from keepclue.adapters.embedding.sync_embedding_scheduler import SyncEmbeddingScheduler
+    from keepclue.adapters.session.in_process_session_provider import InProcessSessionProvider
+    from keepclue.application.project_gate import ProjectGate
+    from keepclue.application.use_cases.remember_memory import RememberMemoryUseCaseImpl
 
     container = _container(tmp_path)
     container.create_project.execute("api")

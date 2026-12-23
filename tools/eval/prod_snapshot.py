@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Strict prod-state eval — score mnemo's REAL search CLI on a COPY of the live bank.
+"""Strict prod-state eval — score keepclue's REAL search CLI on a COPY of the live bank.
 
 Unlike eval.domain (which re-ingests a synthetic fixture into a fresh store, re-embedding
 each memory), this measures the SHIPPED product on the REAL bank exactly as it stands:
   - the corpus is a file copy of the live store (authorized snapshot) — no re-ingest, no
     recompaction, no dropping of over-cap notes; the stored vectors are the real ones;
-  - retrieval goes through the actual `mnemo search` CLI (the product boundary), parsed
+  - retrieval goes through the actual `keepclue search` CLI (the product boundary), parsed
     from its JSON output — NO raw embedder/reranker pokes;
   - hits are matched to gold by `topic_key` (stable across supersede), so the question set
     survives id churn.
@@ -28,14 +28,14 @@ from tools.eval.metrics import Bucket
 
 
 def search_cli(store_dir: Path, embedder: str, question: str, project: str, limit: int) -> list[dict]:
-    """Run the real `mnemo search` CLI against the snapshot store; return its JSON hits."""
-    env = {**os.environ, "MNEMO_DATA_DIR": str(store_dir), "MNEMO_EMBEDDER": embedder}
+    """Run the real `keepclue search` CLI against the snapshot store; return its JSON hits."""
+    env = {**os.environ, "KEEPCLUE_DATA_DIR": str(store_dir), "KEEPCLUE_EMBEDDER": embedder}
     proc = subprocess.run(
-        ["mnemo", "search", question, "--project", project, "--limit", str(limit), "--json"],
+        ["keepclue", "search", question, "--project", project, "--limit", str(limit), "--json"],
         env=env, capture_output=True, text=True,
     )
     if proc.returncode != 0:
-        raise RuntimeError(f"mnemo search failed for {question!r}: {proc.stderr.strip()[-400:]}")
+        raise RuntimeError(f"keepclue search failed for {question!r}: {proc.stderr.strip()[-400:]}")
     return json.loads(proc.stdout)
 
 
@@ -57,7 +57,7 @@ def evaluate(store_dir: Path, embedder: str, questions: list[dict], k_list: list
 
 def print_report(report: dict, meta: dict, k_list: list[int]) -> None:
     bar = "=" * 72
-    print(f"\n{bar}\nStrict prod-state eval — real bank via `mnemo search` CLI\n{bar}")
+    print(f"\n{bar}\nStrict prod-state eval — real bank via `keepclue search` CLI\n{bar}")
     print(f"embedder={meta['embedder']}  store={meta['store']}  questions={meta['n_questions']}")
     for name, summary in report["slices"].items():
         if not summary.get("n"):

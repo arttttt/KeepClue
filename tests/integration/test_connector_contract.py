@@ -187,8 +187,8 @@ def test_connectors_that_start_together_share_one_service(free_tcp_port, tmp_pat
     data_dir = tmp_path / "data"
     env = {
         **service_env("127.0.0.1", free_tcp_port, data_dir),
-        "MNEMO_IDLE_GRACE_SECONDS": "0.5",
-        "MNEMO_IDLE_CHECK_INTERVAL_SECONDS": "0.1",
+        "KEEPCLUE_IDLE_GRACE_SECONDS": "0.5",
+        "KEEPCLUE_IDLE_CHECK_INTERVAL_SECONDS": "0.1",
     }
     agents = [StdioAgent(env) for _ in range(5)]
     pid_file = tmp_path / "run" / "service.pid"

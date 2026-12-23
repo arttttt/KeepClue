@@ -1,4 +1,4 @@
-"""Client-side plumbing for tests that drive mnemo over real MCP transports.
+"""Client-side plumbing for tests that drive KeepClue over real MCP transports.
 
 Assertions compare :func:`wire` — the JSON an MCP client receives (camelCase keys, unset
 fields omitted) — so the same expectations hold whichever MCP SDK version is underneath.
@@ -19,7 +19,7 @@ CONNECTOR = str(Path(sysconfig.get_path("scripts")) / "keepclue-mcp")
 
 def answer_text(result) -> str:
     """What the agent reads from a tool result: its structured answer as JSON, or the text
-    of an error (mnemo sends no text copy of a structured answer)."""
+    of an error (KeepClue sends no text copy of a structured answer)."""
     if result.structured_content is not None:
         return json.dumps(result.structured_content, ensure_ascii=False)
     return " ".join(getattr(block, "text", "") or "" for block in result.content)
@@ -30,10 +30,10 @@ def service_env(host: str, port: int, data_dir) -> dict:
     return {
         **os.environ,
         "PYTHONPATH": str(SRC),
-        "MNEMO_EMBEDDER": "hash",
-        "MNEMO_DATA_DIR": str(data_dir),
-        "MNEMO_HOST": host,
-        "MNEMO_PORT": str(port),
+        "KEEPCLUE_EMBEDDER": "hash",
+        "KEEPCLUE_DATA_DIR": str(data_dir),
+        "KEEPCLUE_HOST": host,
+        "KEEPCLUE_PORT": str(port),
     }
 
 

@@ -1,7 +1,7 @@
 import pytest
 
-from mnemo.infrastructure.composition import build_container
-from mnemo.infrastructure.config import Config
+from keepclue.infrastructure.composition import build_container
+from keepclue.infrastructure.config import Config
 
 pytest.importorskip("sqlite_vec")
 

@@ -10,7 +10,7 @@ import json
 import re
 from pathlib import Path
 
-from mnemo.adapters.mcp.instructions import SERVER_INSTRUCTIONS
+from keepclue.adapters.mcp.instructions import SERVER_INSTRUCTIONS
 
 _GOLDEN_TOOLS = Path(__file__).parents[1] / "integration" / "golden" / "mcp_tools.json"
 _BUDGET = 2048  # half of Claude Code's cut, to leave room as the text grows

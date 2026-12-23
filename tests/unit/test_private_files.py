@@ -1,7 +1,7 @@
 """The store is readable by its owner only, also when an earlier release created it."""
 import pytest
 
-from mnemo.infrastructure.private_files import private_directory, private_file
+from keepclue.infrastructure.private_files import private_directory, private_file
 
 
 def _mode(path) -> int:

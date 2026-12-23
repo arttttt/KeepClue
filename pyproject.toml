@@ -1,5 +1,5 @@
 [project]
-name = "mnemo"
+name = "keepclue"
 version = "0.0.0.dev0"
 description = "Local-first memory for AI coding agents — typed, deterministic, project-scoped"
 readme = "README.md"
@@ -24,21 +24,21 @@ dependencies = [
 dev = ["pytest>=8.0"]
 
 [project.scripts]
-keepclue = "mnemo.adapters.cli.app:main"
-keepclue-mcp = "mnemo.adapters.mcp.proxy:main"
-keepclue-service = "mnemo.adapters.mcp.service:main"
-keepclue-launcher = "mnemo.adapters.mcp.launcher_cli:main" # internal: run by the connector
+keepclue = "keepclue.adapters.cli.app:main"
+keepclue-mcp = "keepclue.adapters.mcp.proxy:main"
+keepclue-service = "keepclue.adapters.mcp.service:main"
+keepclue-launcher = "keepclue.adapters.mcp.launcher_cli:main" # internal: run by the connector
 # TODO(KeepClue): remove legacy entry points after two transition releases.
-mnemo = "mnemo.adapters.cli.app:main"
-mnemo-mcp = "mnemo.adapters.mcp.proxy:main"
-mnemo-service = "mnemo.adapters.mcp.service:main"
+mnemo = "keepclue.adapters.cli.app:main"
+mnemo-mcp = "keepclue.adapters.mcp.proxy:main"
+mnemo-service = "keepclue.adapters.mcp.service:main"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/mnemo", "src/llmkit"]
+packages = ["src/keepclue", "src/llmkit"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src", "."]  # "." so tests can import shared doubles from tests/fakes

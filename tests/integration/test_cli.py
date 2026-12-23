@@ -8,12 +8,12 @@ testing = pytest.importorskip("typer.testing")
 
 def _runner_and_app(tmp_path, monkeypatch):
     pytest.importorskip("sqlite_vec")
-    monkeypatch.setenv("MNEMO_EMBEDDER", "hash")
-    monkeypatch.setenv("MNEMO_RERANKER", "off")    # keep tests offline: no model download
-    monkeypatch.setenv("MNEMO_GENERATOR", "off")
-    monkeypatch.setenv("MNEMO_DATA_DIR", str(tmp_path))
-    from mnemo.adapters.cli.app import app
-    from mnemo.infrastructure.composition import build_container
+    monkeypatch.setenv("KEEPCLUE_EMBEDDER", "hash")
+    monkeypatch.setenv("KEEPCLUE_RERANKER", "off")    # keep tests offline: no model download
+    monkeypatch.setenv("KEEPCLUE_GENERATOR", "off")
+    monkeypatch.setenv("KEEPCLUE_DATA_DIR", str(tmp_path))
+    from keepclue.adapters.cli.app import app
+    from keepclue.infrastructure.composition import build_container
 
     # The gate requires registered projects; pre-register the ones these tests use.
     # Persisted in the SQLite store, so each CLI invocation's fresh container sees them.
@@ -28,14 +28,14 @@ def _runner_and_app(tmp_path, monkeypatch):
 # (no --json) human-readable view is covered in its own section further down.
 
 def test_cli_version_reports_installed_distribution(monkeypatch):
-    import mnemo.adapters.cli.app as cli_app
+    import keepclue.adapters.cli.app as cli_app
 
     def fail_container(*_args, **_kwargs):
         raise AssertionError("version must not build the application container")
 
     monkeypatch.setattr(cli_app, "build_container", fail_container)
     runner = testing.CliRunner()
-    expected = package_version("mnemo")
+    expected = package_version("keepclue")
 
     result = runner.invoke(cli_app.app, ["version"])
     assert result.exit_code == 0, result.output
@@ -43,11 +43,11 @@ def test_cli_version_reports_installed_distribution(monkeypatch):
 
 
 def test_cli_version_json_wraps_the_number(monkeypatch):
-    import mnemo.adapters.cli.app as cli_app
+    import keepclue.adapters.cli.app as cli_app
 
     result = testing.CliRunner().invoke(cli_app.app, ["version", "--json"])
     assert result.exit_code == 0, result.output
-    assert json.loads(result.stdout) == {"version": package_version("mnemo")}
+    assert json.loads(result.stdout) == {"version": package_version("keepclue")}
 
 
 def test_cli_store_then_search(tmp_path, monkeypatch):
@@ -196,9 +196,9 @@ def test_cli_delete_cascade_removes_the_whole_lineage(tmp_path, monkeypatch):
 
 
 def test_cli_stats_reports_pending(tmp_path, monkeypatch):
-    from mnemo.adapters.embedding.hash_embedder import HashEmbedder
-    from mnemo.adapters.store.sqlite_vec_repository import SqliteRepositoryImpl
-    from mnemo.domain.memory import Memory
+    from keepclue.adapters.embedding.hash_embedder import HashEmbedder
+    from keepclue.adapters.store.sqlite_vec_repository import SqliteRepositoryImpl
+    from keepclue.domain.memory import Memory
 
     runner, app = _runner_and_app(tmp_path, monkeypatch)
     runner.invoke(app, ["store", "embedded note", "--project", "api"])  # CLI embeds inline
@@ -213,7 +213,7 @@ def test_cli_stats_reports_pending(tmp_path, monkeypatch):
 
 
 def test_cli_recall_returns_the_query_relevant_memories_as_light_sources(tmp_path, monkeypatch):
-    monkeypatch.setenv("MNEMO_LOG_LEVEL", "ERROR")  # keep timing/model logs off stdout
+    monkeypatch.setenv("KEEPCLUE_LOG_LEVEL", "ERROR")  # keep timing/model logs off stdout
     runner, app = _runner_and_app(tmp_path, monkeypatch)
     runner.invoke(app, ["store", "use jwt", "--type", "decision", "--project", "api"])
     runner.invoke(app, ["store", "fixed a race", "--type", "learning", "--project", "api"])
@@ -248,8 +248,8 @@ def test_cli_recall_reports_a_broken_required_runtime_without_a_traceback(tmp_pa
     class _Boom:
         def execute(self, **_kwargs):
             raise RuntimeError(
-                "llama-cpp-python is a required mnemo dependency but is not importable — "
-                "reinstall mnemo"
+                "llama-cpp-python is a required keepclue dependency but is not importable — "
+                "reinstall keepclue"
             )
 
     # The guarded recall path reads these before recall runs; a None dimension means a
@@ -267,7 +267,7 @@ def test_cli_recall_reports_a_broken_required_runtime_without_a_traceback(tmp_pa
         embedder = _Embedder()
 
     monkeypatch.setattr(
-        "mnemo.adapters.cli.app.build_container", lambda *a, **k: _Container()
+        "keepclue.adapters.cli.app.build_container", lambda *a, **k: _Container()
     )
 
     result = runner.invoke(app, ["recall", "api", "auth"])
@@ -278,17 +278,17 @@ def test_cli_recall_reports_a_broken_required_runtime_without_a_traceback(tmp_pa
 
 def test_cli_search_fails_fast_on_a_dimension_mismatch(tmp_path, monkeypatch):
     # End-to-end: bake the store at an odd dimension FIRST (the CLI's sqlite_path is
-    # MNEMO_DATA_DIR/memory.db), then run the hash embedder (dim 256) against it. The guard
+    # KEEPCLUE_DATA_DIR/memory.db), then run the hash embedder (dim 256) against it. The guard
     # must turn the mismatch into a clean BadParameter, not a deep CHECK / sqlite-vec failure.
     pytest.importorskip("sqlite_vec")
     from tests.support.sqlite_store import open_store
 
     open_store(tmp_path, dim=7)  # tmp_path/memory.db, memories CHECK baked at dim 7
-    monkeypatch.setenv("MNEMO_EMBEDDER", "hash")  # dim 256 ≠ 7
-    monkeypatch.setenv("MNEMO_RERANKER", "off")
-    monkeypatch.setenv("MNEMO_GENERATOR", "off")
-    monkeypatch.setenv("MNEMO_DATA_DIR", str(tmp_path))
-    from mnemo.adapters.cli.app import app
+    monkeypatch.setenv("KEEPCLUE_EMBEDDER", "hash")  # dim 256 ≠ 7
+    monkeypatch.setenv("KEEPCLUE_RERANKER", "off")
+    monkeypatch.setenv("KEEPCLUE_GENERATOR", "off")
+    monkeypatch.setenv("KEEPCLUE_DATA_DIR", str(tmp_path))
+    from keepclue.adapters.cli.app import app
 
     result = testing.CliRunner().invoke(app, ["search", "anything", "--scope", "all"])
 
@@ -440,7 +440,7 @@ def test_cli_get_default_shows_content_and_chain(tmp_path, monkeypatch):
 
 
 def test_cli_recall_default_shows_header_and_sources(tmp_path, monkeypatch):
-    monkeypatch.setenv("MNEMO_LOG_LEVEL", "ERROR")
+    monkeypatch.setenv("KEEPCLUE_LOG_LEVEL", "ERROR")
     runner, app = _runner_and_app(tmp_path, monkeypatch)
     runner.invoke(app, ["store", "use jwt", "--type", "decision", "--project", "api"])
 

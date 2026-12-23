@@ -8,8 +8,8 @@ from contextlib import contextmanager
 
 import pytest
 
-from mnemo.adapters.store.executors import SqlReadExecutor, SqlWriteExecutor
-from mnemo.adapters.store.transaction import (
+from keepclue.adapters.store.executors import SqlReadExecutor, SqlWriteExecutor
+from keepclue.adapters.store.transaction import (
     BusyRetry,
     Deferred,
     NoRetry,

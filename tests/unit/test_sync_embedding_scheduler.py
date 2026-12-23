@@ -2,9 +2,9 @@ import pytest
 
 pytest.importorskip("sqlite_vec")
 
-from mnemo.adapters.embedding.hash_embedder import HashEmbedder
-from mnemo.adapters.embedding.sync_embedding_scheduler import SyncEmbeddingScheduler
-from mnemo.domain.memory import Memory
+from keepclue.adapters.embedding.hash_embedder import HashEmbedder
+from keepclue.adapters.embedding.sync_embedding_scheduler import SyncEmbeddingScheduler
+from keepclue.domain.memory import Memory
 from tests.support.sqlite_store import open_store
 
 

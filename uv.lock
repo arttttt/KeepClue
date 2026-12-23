@@ -524,6 +524,48 @@ wheels = [
 ]
 
 [[package]]
+name = "keepclue"
+version = "0.0.0.dev0"
+source = { editable = "." }
+dependencies = [
+    { name = "anyio" },
+    { name = "huggingface-hub" },
+    { name = "llama-cpp-python" },
+    { name = "mcp" },
+    { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
+    { name = "onnxruntime", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "onnxruntime", version = "1.26.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
+    { name = "pydantic" },
+    { name = "sqlite-vec" },
+    { name = "tokenizers" },
+    { name = "typer" },
+    { name = "typing-extensions" },
+]
+
+[package.optional-dependencies]
+dev = [
+    { name = "pytest" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "anyio", specifier = ">=4.10" },
+    { name = "huggingface-hub", specifier = ">=0.20" },
+    { name = "llama-cpp-python", specifier = ">=0.3.0" },
+    { name = "mcp", specifier = ">=2.3.0,<3" },
+    { name = "numpy", specifier = ">=1.24" },
+    { name = "onnxruntime", specifier = ">=1.16" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
+    { name = "sqlite-vec", specifier = ">=0.1.6" },
+    { name = "tokenizers", specifier = ">=0.15" },
+    { name = "typer", specifier = ">=0.12.0" },
+    { name = "typing-extensions", specifier = ">=4.12" },
+]
+provides-extras = ["dev"]
+
+[[package]]
 name = "llama-cpp-python"
 version = "0.3.30"
 source = { registry = "https://pypi.org/simple" }
@@ -680,48 +722,6 @@ sdist = { url = "https://files.pythonhosted.org/packages/d6/54/cfe61301667036ec9
 wheels = [
     { url = "https://files.pythonhosted.org/packages/b3/38/89ba8ad64ae25be8de66a6d463314cf1eb366222074cfda9ee839c56a4b4/mdurl-0.1.2-py3-none-any.whl", hash = "sha256:84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8", size = 9979, upload-time = "2022-08-14T12:40:09.779Z" },
 ]
-
-[[package]]
-name = "mnemo"
-version = "0.0.0.dev0"
-source = { editable = "." }
-dependencies = [
-    { name = "anyio" },
-    { name = "huggingface-hub" },
-    { name = "llama-cpp-python" },
-    { name = "mcp" },
-    { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
-    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
-    { name = "onnxruntime", version = "1.23.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
-    { name = "onnxruntime", version = "1.26.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
-    { name = "pydantic" },
-    { name = "sqlite-vec" },
-    { name = "tokenizers" },
-    { name = "typer" },
-    { name = "typing-extensions" },
-]
-
-[package.optional-dependencies]
-dev = [
-    { name = "pytest" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "anyio", specifier = ">=4.10" },
-    { name = "huggingface-hub", specifier = ">=0.20" },
-    { name = "llama-cpp-python", specifier = ">=0.3.0" },
-    { name = "mcp", specifier = ">=2.3.0,<3" },
-    { name = "numpy", specifier = ">=1.24" },
-    { name = "onnxruntime", specifier = ">=1.16" },
-    { name = "pydantic", specifier = ">=2.12" },
-    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
-    { name = "sqlite-vec", specifier = ">=0.1.6" },
-    { name = "tokenizers", specifier = ">=0.15" },
-    { name = "typer", specifier = ">=0.12.0" },
-    { name = "typing-extensions", specifier = ">=4.12" },
-]
-provides-extras = ["dev"]
 
 [[package]]
 name = "mpmath"

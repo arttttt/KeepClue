@@ -1,6 +1,6 @@
 import pytest
 
-from mnemo.domain.project import Project
+from keepclue.domain.project import Project
 
 
 def test_create_stamps_created_at_and_defaults_description():

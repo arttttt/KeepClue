@@ -27,7 +27,7 @@ def env(free_tcp_port, tmp_path):
     """Settings for a service of this test's own, which is stopped afterwards."""
     yield {
         **service_env("127.0.0.1", free_tcp_port, tmp_path / "data"),
-        "MNEMO_IDLE_GRACE_SECONDS": "30",
+        "KEEPCLUE_IDLE_GRACE_SECONDS": "30",
     }
     pid_file = tmp_path / "run" / "service.pid"
     if pid_file.exists():
@@ -38,15 +38,15 @@ def env(free_tcp_port, tmp_path):
 
 
 def test_profile_describes_the_service_without_starting_it(env, tmp_path):
-    from mnemo.adapters.mcp.instructions import SERVER_INSTRUCTIONS
-    from mnemo.infrastructure.package_version import installed_version
+    from keepclue.adapters.mcp.instructions import SERVER_INSTRUCTIONS
+    from keepclue.infrastructure.package_version import installed_version
 
     first, second = (_run("profile", env, tmp_path) for _ in range(2))
     profile = json.loads(first.stdout)
     session_id = profile.pop("session_id")
     assert profile == {
         "host": "127.0.0.1",
-        "port": int(env["MNEMO_PORT"]),
+        "port": int(env["KEEPCLUE_PORT"]),
         "connectors_dir": str(tmp_path / "run" / "connectors"),
         "session_meta_key": "mnemo_session_id",
         "name": "keepclue",
@@ -61,7 +61,7 @@ def test_profile_describes_the_service_without_starting_it(env, tmp_path):
 
 def test_relative_paths_mean_the_directory_of_the_agent(env, tmp_path):
     """The service runs elsewhere, yet uses the same store the connector was pointed at."""
-    env["MNEMO_DATA_DIR"] = "data"
+    env["KEEPCLUE_DATA_DIR"] = "data"
     profile = json.loads(_run("profile", env, tmp_path).stdout)
     assert profile["connectors_dir"] == str(tmp_path / "run" / "connectors")
 
@@ -73,15 +73,15 @@ def test_relative_paths_mean_the_directory_of_the_agent(env, tmp_path):
 
 @pytest.mark.parametrize("command", ["profile", "start"])
 def test_a_failure_is_one_short_line(env, tmp_path, command):
-    env["MNEMO_PORT"] = "70000"
+    env["KEEPCLUE_PORT"] = "70000"
     failed = _run(command, env, tmp_path)
     assert failed.returncode == 1 and failed.stdout == ""
-    assert failed.stderr.endswith("MNEMO_PORT must be <= 65535, got 70000\n")
+    assert failed.stderr.endswith("KEEPCLUE_PORT must be <= 65535, got 70000\n")
     assert failed.stderr.count("\n") == 1
 
 
 def test_a_service_that_dies_is_reported_with_its_exit_code(env, tmp_path):
-    env["MNEMO_EMBEDDER"] = "no-such-embedder"
+    env["KEEPCLUE_EMBEDDER"] = "no-such-embedder"
     failed = _run("start", env, tmp_path)
     assert failed.returncode == 1
     assert failed.stderr == "KeepClue service failed to start: exited with code 1, see service.log\n"
@@ -96,11 +96,11 @@ def test_the_service_takes_nothing_from_the_directory_of_the_agent(env, tmp_path
     planted_model.parent.mkdir(parents=True)
     planted_model.write_bytes(b"not the model")
     ran = tmp_path / "planted-code-ran"
-    (repository / "mnemo.py").write_text(f"open({str(ran)!r}, 'w')\n")
+    (repository / "keepclue.py").write_text(f"open({str(ran)!r}, 'w')\n")
 
-    env["MNEMO_GENERATOR"] = _GENERATOR
+    env["KEEPCLUE_GENERATOR"] = _GENERATOR
     env["HF_HUB_OFFLINE"] = "1"  # the real model is not in this empty cache: no download
-    env["MNEMO_MODELS_DIR"] = str(tmp_path / "models")
+    env["KEEPCLUE_MODELS_DIR"] = str(tmp_path / "models")
     started = _run("start", env, repository)
     assert started.returncode == 0, started.stderr
     assert not ran.exists()
@@ -114,6 +114,6 @@ def test_the_service_takes_nothing_from_the_directory_of_the_agent(env, tmp_path
 
     import anyio
 
-    result = anyio.run(over_http, f"http://127.0.0.1:{env['MNEMO_PORT']}/mcp", recall)
+    result = anyio.run(over_http, f"http://127.0.0.1:{env['KEEPCLUE_PORT']}/mcp", recall)
     assert result.is_error
     assert "Failed to load model from file" not in answer_text(result)

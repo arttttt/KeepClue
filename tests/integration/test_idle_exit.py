@@ -42,8 +42,8 @@ def _is_listening(host: str, port: int) -> bool:
 def _env(host: str, port: int, data_dir: Path) -> dict:
     return {
         **service_env(host, port, data_dir),
-        "MNEMO_IDLE_GRACE_SECONDS": _GRACE,
-        "MNEMO_IDLE_CHECK_INTERVAL_SECONDS": _INTERVAL,
+        "KEEPCLUE_IDLE_GRACE_SECONDS": _GRACE,
+        "KEEPCLUE_IDLE_CHECK_INTERVAL_SECONDS": _INTERVAL,
     }
 
 
@@ -60,7 +60,7 @@ def test_exits_when_no_connector_ever_connects(tmp_path):
     """An orphan spawn that no connector uses exits after the grace period."""
     host, port = "127.0.0.1", _free_port()
     proc = subprocess.Popen(
-        [sys.executable, "-c", "from mnemo.adapters.mcp.service import main; main()"],
+        [sys.executable, "-c", "from keepclue.adapters.mcp.service import main; main()"],
         env=_env(host, port, tmp_path / "data"),
     )
     try:

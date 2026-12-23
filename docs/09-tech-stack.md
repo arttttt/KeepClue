@@ -76,7 +76,7 @@ Dependencies point **inward** (domain ← application ← adapters ← infrastru
 (SOLID/DRY/KISS — see [02-requirements.md](02-requirements.md) NFR‑19..22).
 
 ```
-src/mnemo/
+src/keepclue/
 ├── domain/            # entities & pure rules: Memory, types, scopes, hashing/normalize. No deps.
 ├── application/       # use cases + ports (interfaces)
 │   ├── ports/           TextEmbedder, MemoryRepository

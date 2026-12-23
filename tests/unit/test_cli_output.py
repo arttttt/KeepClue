@@ -1,4 +1,4 @@
-"""Unit tests for the CLI presentation layer (src/mnemo/adapters/cli/output.py).
+"""Unit tests for the CLI presentation layer (src/keepclue/adapters/cli/output.py).
 
 The renderers are pure (data in, str out), so they are exercised here directly with
 light stand-ins (SimpleNamespace) for the result dataclasses — no CLI runner, no store.
@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from types import SimpleNamespace
 
-from mnemo.adapters.cli import output
+from keepclue.adapters.cli import output
 
 
 def _hit(**overrides):
@@ -104,7 +104,7 @@ def _get_result(**overrides):
         id="head01",
         type="decision",
         scope="project",
-        project="mnemo",
+        project="keepclue",
         content="the full, untruncated body that get is expected to show in one piece",
         related_files=["src/a.py", "src/b.py"],
         created_at="2026-06-25T10:00:00+00:00",
@@ -125,7 +125,7 @@ def test_format_get_shows_full_content_metadata_and_chain():
     rendered = output.format_get(_get_result())
     assert "the full, untruncated body that get is expected to show in one piece" in rendered
     assert "id: head01" in rendered
-    assert "project: mnemo" in rendered
+    assert "project: keepclue" in rendered
     assert "files: src/a.py, src/b.py" in rendered
     assert "supersedes: prev01" in rendered
     assert "chain (2 of 2):" in rendered
@@ -152,7 +152,7 @@ def test_format_get_reports_a_partial_chain_window():
 
 def test_format_recall_with_a_summary_lists_sources():
     payload = {
-        "project": "mnemo",
+        "project": "keepclue",
         "query": "auth",
         "total": 2,
         "summary": "Auth uses JWT with refresh rotation.",
@@ -167,7 +167,7 @@ def test_format_recall_with_a_summary_lists_sources():
 
 
 def test_format_recall_without_a_summary_notes_the_generator_is_off():
-    payload = {"project": "mnemo", "query": "auth", "total": 1, "summary": None,
+    payload = {"project": "keepclue", "query": "auth", "total": 1, "summary": None,
                "sources": [{"id": "m1", "type": "decision"}]}
     rendered = output.format_recall(payload)
     assert "no generated summary" in rendered

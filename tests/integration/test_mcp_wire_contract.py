@@ -1,8 +1,8 @@
 """What an agent sees on the MCP wire — pinned, so an SDK upgrade cannot change it silently.
 
 Every assertion is on the JSON a client receives (see ``tests.support.mcp_wire.wire``),
-over the real boundaries: a streamable-http client against `mnemo-service`, and a stdio
-client through the `mnemo-mcp` proxy in front of it.
+over the real boundaries: a streamable-http client against `keepclue-service`, and a stdio
+client through the `keepclue-mcp` proxy in front of it.
 """
 import json
 import os
@@ -21,7 +21,7 @@ from tests.support.mcp_wire import over_http, proxy_params, through_proxy, wire
 _GOLDEN_TOOLS = Path(__file__).parent / "golden" / "mcp_tools.json"
 _DEFINITION_KEYS = ("name", "description", "inputSchema", "outputSchema", "annotations", "_meta")
 
-# Failing calls whose message mnemo writes. The agent reads it after the prefix
+# Failing calls whose message keepclue writes. The agent reads it after the prefix
 # "Error executing tool <name>: "; the envelope and the prefix are pinned exactly, the
 # message only by a phrase that identifies it — its wording belongs to the code that
 # raises it and is checked there. (The near-match case needs a registered "api" project.)
@@ -70,12 +70,12 @@ def _definitions(listed) -> dict:
 def test_tool_definitions_match_the_pinned_contract(service, tmp_path):
     """Names, descriptions, input/output schemas, annotations and _meta of every tool, as
     listed over HTTP and through the proxy. Regenerate deliberately with
-    MNEMO_UPDATE_GOLDEN=1."""
+    UPDATE_GOLDEN=1."""
     host, port = service
     served = _definitions(_run(over_http, _url(host, port), lambda s: s.list_tools()))
     relayed = _definitions(_run(through_proxy, host, port, tmp_path, lambda s: s.list_tools()))
 
-    if os.environ.get("MNEMO_UPDATE_GOLDEN") == "1":
+    if os.environ.get("UPDATE_GOLDEN") == "1":
         _GOLDEN_TOOLS.write_text(
             json.dumps(served, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
         )
@@ -191,7 +191,7 @@ async def _server_identity(session) -> dict:
 
 def test_the_handshake_names_keepclue_and_its_version(service, tmp_path):
     """Both the service and the proxy introduce themselves as KeepClue at its installed version."""
-    from mnemo.infrastructure.package_version import installed_version
+    from keepclue.infrastructure.package_version import installed_version
 
     host, port = service
     expected = {"name": "keepclue", "version": installed_version()}
@@ -203,13 +203,13 @@ async def _instructions(session) -> str | None:
     return session.instructions
 
 
-def test_the_agent_is_told_when_to_use_mnemo(service, tmp_path):
+def test_the_agent_is_told_when_to_use_keepclue(service, tmp_path):
     """Clients that load tools on demand show the model the server instructions up front.
     The proxy answers the handshake itself, so it must send them as the service does — on
     the earlier handshake and on the 2026-07-28 protocol alike."""
     from mcp import Client
 
-    from mnemo.adapters.mcp.instructions import SERVER_INSTRUCTIONS
+    from keepclue.adapters.mcp.instructions import SERVER_INSTRUCTIONS
 
     host, port = service
     assert _run(over_http, _url(host, port), _instructions) == SERVER_INSTRUCTIONS
@@ -316,8 +316,8 @@ def test_proxy_reports_a_failed_forward_as_a_tool_error(tmp_path):
 def test_proxy_relays_a_result_larger_than_one_mebibyte(service, tmp_path):
     """browse(limit=100) over large memories is one response well over 1 MiB; the proxy must
     relay it whole rather than fail on the size."""
-    from mnemo.adapters.embedding.hash_embedder import HashEmbedder
-    from mnemo.domain.memory import Memory
+    from keepclue.adapters.embedding.hash_embedder import HashEmbedder
+    from keepclue.domain.memory import Memory
     from tests.support.sqlite_store import opened_store
 
     host, port = service

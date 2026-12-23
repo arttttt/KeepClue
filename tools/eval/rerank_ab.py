@@ -30,7 +30,7 @@ def main() -> None:
     p.add_argument("--reranker-max-tokens", type=int, default=512)
     p.add_argument("--n", type=int, default=None,
                    help="truncate each candidate pool to top-N before reranking (pool-size sweep)")
-    p.add_argument("--models-dir", default=str(Path("~/.mnemo/models").expanduser()))
+    p.add_argument("--models-dir", default=str(Path("~/.keepclue/models").expanduser()))
     p.add_argument("--out", type=Path)
     args = p.parse_args()
 

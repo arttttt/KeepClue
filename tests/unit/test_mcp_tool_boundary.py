@@ -1,4 +1,4 @@
-"""The boundary mnemo puts around every MCP tool call (MnemoMCPServer.call_tool)."""
+"""The boundary KeepClue puts around every MCP tool call (KeepClueMCPServer.call_tool)."""
 import logging
 import threading
 import time
@@ -13,8 +13,8 @@ import mcp.types as types
 from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 
-from mnemo.adapters.mcp.tool_boundary import MnemoMCPServer, _structured_only
-from mnemo.adapters.session.meta_session_provider import SESSION_META_KEY, MetaSessionProvider
+from keepclue.adapters.mcp.tool_boundary import KeepClueMCPServer, _structured_only
+from keepclue.adapters.session.meta_session_provider import SESSION_META_KEY, MetaSessionProvider
 
 _NO_SESSION = "<no session>"
 
@@ -37,8 +37,8 @@ class _Occupancy:
             self.active -= 1
 
 
-def _server(occupancy: _Occupancy | None = None, entered: list | None = None) -> MnemoMCPServer:
-    server = MnemoMCPServer("boundary-test")
+def _server(occupancy: _Occupancy | None = None, entered: list | None = None) -> KeepClueMCPServer:
+    server = KeepClueMCPServer("boundary-test")
     provider = MetaSessionProvider()
     occupancy = occupancy or _Occupancy()
     entered = entered if entered is not None else []
@@ -129,11 +129,11 @@ def test_a_call_without_a_session_id_runs_without_one(context):
 def test_a_crash_reaches_the_caller_with_its_message_and_is_logged(caplog):
     server = _server()
 
-    with caplog.at_level(logging.INFO, logger="mnemo.mcp"):
+    with caplog.at_level(logging.INFO, logger="keepclue.mcp"):
         with pytest.raises(ToolError, match=r"^Error executing tool crash: disk on fire$"):
             anyio.run(server.call_tool, "crash", {}, None)
 
-    (record,) = [r for r in caplog.records if r.name == "mnemo.mcp"]
+    (record,) = [r for r in caplog.records if r.name == "keepclue.mcp"]
     assert record.levelno == logging.INFO
     assert isinstance(record.exc_info[1], RuntimeError)  # the traceback of the real cause
 
@@ -214,7 +214,7 @@ def test_a_call_abandoned_while_waiting_does_not_block_the_next():
 
 
 def test_a_tool_is_described_by_its_docstring_without_the_indentation():
-    server = MnemoMCPServer("description-test")
+    server = KeepClueMCPServer("description-test")
 
     def note() -> str:
         return "noted"

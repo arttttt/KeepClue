@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Project-fact domain eval (п3) — mnemo's go/no-go readout on its REAL job.
+"""Project-fact domain eval (п3) — keepclue's go/no-go readout on its REAL job.
 
 LoCoMo (eval.locomo) only validates the harness against a conversational standard. This eval
-measures mnemo on project-fact memory: it ingests the self-contained fixture into an ISOLATED
+measures keepclue on project-fact memory: it ingests the self-contained fixture into an ISOLATED
 store, runs the search path per question, and scores by slice:
   - answerable / superseded: Recall@k / MRR + Any/Complete against the gold memory keys (the
     shared Bucket); superseded ALSO checks the stale version does not out-rank the current one.
@@ -24,7 +24,7 @@ import tempfile
 from collections import defaultdict
 from pathlib import Path
 
-from mnemo.application.use_cases.create_project import ProjectAlreadyExists
+from keepclue.application.use_cases.create_project import ProjectAlreadyExists
 
 from tools.eval import core
 from tools.eval.domain_fixture import Fixture, load_fixture
@@ -198,7 +198,7 @@ def main() -> None:
                    help="apply the named prod reranker (over-fetch a pool, rerank, re-score)")
     p.add_argument("--pool", type=int, default=30, help="over-fetch pool size when reranking")
     p.add_argument("--store-dir", type=Path, default=None)
-    p.add_argument("--models-dir", default=os.path.expanduser("~/.mnemo/models"))
+    p.add_argument("--models-dir", default=os.path.expanduser("~/.keepclue/models"))
     p.add_argument("--k", default="1,3,5,10")
     p.add_argument("--out", type=Path)
     args = p.parse_args()
@@ -208,7 +208,7 @@ def main() -> None:
 
     tmp = None
     if args.store_dir is None:
-        tmp = tempfile.TemporaryDirectory(prefix="mnemo-domain-")
+        tmp = tempfile.TemporaryDirectory(prefix="keepclue-domain-")
         store_dir = Path(tmp.name)
     else:
         store_dir = args.store_dir

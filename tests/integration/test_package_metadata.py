@@ -12,7 +12,7 @@ def _package_name(requirement: str) -> str:
 
 
 def test_default_model_runtimes_are_required_dependencies():
-    declared = requires("mnemo") or []
+    declared = requires("keepclue") or []
     required = {
         _package_name(requirement)
         for requirement in declared
@@ -29,7 +29,7 @@ def test_default_model_runtimes_are_required_dependencies():
 
 
 def test_removed_default_runtime_extras_are_not_advertised():
-    extras = set(metadata("mnemo").get_all("Provides-Extra") or [])
+    extras = set(metadata("keepclue").get_all("Provides-Extra") or [])
 
     assert "pplx" not in extras
     assert "recall" not in extras

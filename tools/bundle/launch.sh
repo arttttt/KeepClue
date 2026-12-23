@@ -16,6 +16,6 @@ import sys
 from importlib.metadata import distribution
 
 sys.argv.pop(0)
-command, = distribution("mnemo").entry_points.select(group="console_scripts", name=sys.argv[0])
+command, = distribution("keepclue").entry_points.select(group="console_scripts", name=sys.argv[0])
 sys.exit(command.load()())
 ' "${program##*/}" "$@"

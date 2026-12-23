@@ -10,8 +10,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-from mnemo.infrastructure.home_migration import migrate_home
-from mnemo.infrastructure.paths import path_override
+from keepclue.infrastructure.home_migration import migrate_home
+from keepclue.infrastructure.paths import path_override
 
 
 # TODO(KeepClue): retire the legacy commands after two transition releases.
@@ -41,7 +41,7 @@ def verify(bundle: Path) -> str:
     cli = bundle / "bin/keepclue"
     version = subprocess.check_output([cli, "version"], text=True).strip()
     if not VERSION.fullmatch(version):
-        raise SystemExit(f"Unexpected mnemo version: {version!r}")
+        raise SystemExit(f"Unexpected KeepClue version: {version!r}")
     with tempfile.TemporaryDirectory() as temporary:
         env = {k: v for k, v in os.environ.items() if not k.startswith(("KEEPCLUE_", "MNEMO_"))}
         env.update(
@@ -67,7 +67,7 @@ def clean_versions(versions: Path, active: Path) -> None:
             try:
                 fcntl.flock(runtime, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
-                print(f"Keeping mnemo {old.name} while it is running.", file=sys.stderr)
+                print(f"Keeping KeepClue {old.name} while it is running.", file=sys.stderr)
                 continue
             shutil.rmtree(old)
 

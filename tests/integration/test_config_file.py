@@ -4,8 +4,8 @@ import stat
 
 import pytest
 
-from mnemo.adapters.setup import config_file
-from mnemo.adapters.setup.config_file import replace_file
+from keepclue.adapters.setup import config_file
+from keepclue.adapters.setup.config_file import replace_file
 
 
 def test_a_new_file_is_created_with_its_directory(tmp_path):

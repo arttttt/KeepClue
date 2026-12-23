@@ -10,9 +10,9 @@ import pytest
 
 pytest.importorskip("sqlite_vec")
 
-from mnemo.adapters.embedding.hash_embedder import HashEmbedder
-from mnemo.adapters.store.sqlite_vec_repository import SqliteRepositoryImpl
-from mnemo.domain.memory import Memory
+from keepclue.adapters.embedding.hash_embedder import HashEmbedder
+from keepclue.adapters.store.sqlite_vec_repository import SqliteRepositoryImpl
+from keepclue.domain.memory import Memory
 from tests.support.sqlite_store import open_store
 
 _TOPIC = "auth/model"

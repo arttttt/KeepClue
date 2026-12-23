@@ -22,9 +22,9 @@ import os
 from collections import defaultdict
 from pathlib import Path
 
-from mnemo.application.fusion.fuser import Fuser  # noqa: F401  (kept for parity / not used)
-from mnemo.application.retrieval import Retrieval
-from mnemo.application.search_criteria import SearchCriteria
+from keepclue.application.fusion.fuser import Fuser  # noqa: F401  (kept for parity / not used)
+from keepclue.application.retrieval import Retrieval
+from keepclue.application.search_criteria import SearchCriteria
 
 from tools.eval import core
 from tools.eval.gate_calibrate import locomo_queries, prod_queries
@@ -130,7 +130,7 @@ def main() -> None:
     p.add_argument("--max-queries", type=int)
     p.add_argument("--embedder", default="pplx")
     p.add_argument("--limit", type=int, default=10, help="page size scored (matches the eval's topk)")
-    p.add_argument("--models-dir", default=os.path.expanduser("~/.mnemo/models"))
+    p.add_argument("--models-dir", default=os.path.expanduser("~/.keepclue/models"))
     p.add_argument("--out", type=Path)
     args = p.parse_args()
 

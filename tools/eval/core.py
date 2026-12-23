@@ -1,9 +1,9 @@
-"""mnemo-side foundation for the eval harness: the isolated Container + manifest I/O + the
+"""keepclue-side foundation for the eval harness: the isolated Container + manifest I/O + the
 LoCoMo dataset loaders. Pure metrics live in tools.eval.metrics and are re-exported here, so
 an in-process runner can `from tools.eval import core` and get everything, while an
-isolated-venv scorer imports tools.eval.metrics directly (no mnemo).
+isolated-venv scorer imports tools.eval.metrics directly (no keepclue).
 
-Imports mnemo via the editable install; run the CLIs with `python -m tools.eval.<name>`.
+Imports keepclue via the editable install; run the CLIs with `python -m tools.eval.<name>`.
 """
 from __future__ import annotations
 
@@ -11,9 +11,9 @@ import json
 import re
 from pathlib import Path
 
-from mnemo.infrastructure.composition import build_container
-from mnemo.infrastructure.config import Config
-from mnemo.infrastructure.container import Container
+from keepclue.infrastructure.composition import build_container
+from keepclue.infrastructure.config import Config
+from keepclue.infrastructure.container import Container
 
 from tools.eval.metrics import (  # noqa: F401  (re-exported for the runners)
     Bucket, Tally, abstention_curve, corroboration, cosine, report_ab, score_candidates,
@@ -98,7 +98,7 @@ def subsample(items: list, n: int | None) -> list:
 
 def build_config(store_dir: Path, embedder: str, models_dir: str) -> Config:
     """Config pinned to an ISOLATED store with NO model stages — the eval is the search path
-    only (reranker/generator off, never touches the live ~/.mnemo store)."""
+    only (reranker/generator off, never touches the live ~/.keepclue store)."""
     store_dir.mkdir(parents=True, exist_ok=True)
     return Config(
         data_dir=str(store_dir), embedder=embedder,

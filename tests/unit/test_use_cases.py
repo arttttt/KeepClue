@@ -2,18 +2,18 @@ import pytest
 
 pytest.importorskip("sqlite_vec")
 
-from mnemo.adapters.embedding.hash_embedder import HashEmbedder
-from mnemo.adapters.embedding.sync_embedding_scheduler import SyncEmbeddingScheduler
-from mnemo.adapters.session.in_process_session_provider import InProcessSessionProvider
-from mnemo.application.fusion.fuser import Fuser
-from mnemo.application.project_gate import ProjectGate, UnknownProject
-from mnemo.application.results.remember_result import ReplacedMemory
-from mnemo.application.use_cases.browse_memory import BrowseMemoryUseCaseImpl
-from mnemo.application.use_cases.delete_memory import DeleteMemoryUseCaseImpl
-from mnemo.application.use_cases.delete_project import DeleteProjectUseCaseImpl
-from mnemo.application.use_cases.remember_memory import RememberMemoryUseCaseImpl
-from mnemo.application.use_cases.search_memory import SearchMemoryUseCaseImpl
-from mnemo.domain.project import Project
+from keepclue.adapters.embedding.hash_embedder import HashEmbedder
+from keepclue.adapters.embedding.sync_embedding_scheduler import SyncEmbeddingScheduler
+from keepclue.adapters.session.in_process_session_provider import InProcessSessionProvider
+from keepclue.application.fusion.fuser import Fuser
+from keepclue.application.project_gate import ProjectGate, UnknownProject
+from keepclue.application.results.remember_result import ReplacedMemory
+from keepclue.application.use_cases.browse_memory import BrowseMemoryUseCaseImpl
+from keepclue.application.use_cases.delete_memory import DeleteMemoryUseCaseImpl
+from keepclue.application.use_cases.delete_project import DeleteProjectUseCaseImpl
+from keepclue.application.use_cases.remember_memory import RememberMemoryUseCaseImpl
+from keepclue.application.use_cases.search_memory import SearchMemoryUseCaseImpl
+from keepclue.domain.project import Project
 from tests.support.sqlite_store import open_store
 
 _TEST_PROJECTS = ("api", "other", "svc-a", "svc-b")
@@ -360,7 +360,7 @@ def test_delete_project_unknown_is_rejected_with_candidates(wiring):
 
 
 def test_update_project_sets_description(tmp_path):
-    from mnemo.application.use_cases.update_project import UpdateProjectUseCaseImpl
+    from keepclue.application.use_cases.update_project import UpdateProjectUseCaseImpl
 
     projects = _registry(tmp_path)
     projects.create(Project.create("api"))
@@ -370,7 +370,7 @@ def test_update_project_sets_description(tmp_path):
 
 
 def test_update_project_unknown_is_rejected_with_candidates(tmp_path):
-    from mnemo.application.use_cases.update_project import UpdateProjectUseCaseImpl
+    from keepclue.application.use_cases.update_project import UpdateProjectUseCaseImpl
 
     projects = _registry(tmp_path)
     projects.create(Project.create("api"))
@@ -380,7 +380,7 @@ def test_update_project_unknown_is_rejected_with_candidates(tmp_path):
 
 
 def test_create_project_rejects_an_over_budget_description(tmp_path):
-    from mnemo.application.use_cases.create_project import CreateProjectUseCaseImpl
+    from keepclue.application.use_cases.create_project import CreateProjectUseCaseImpl
 
     projects = _registry(tmp_path)
     over = " ".join(["word"] * 129)  # hash embedder counts one token per word → 129 > the 128 cap
@@ -390,7 +390,7 @@ def test_create_project_rejects_an_over_budget_description(tmp_path):
 
 
 def test_update_project_rejects_an_over_budget_description(tmp_path):
-    from mnemo.application.use_cases.update_project import UpdateProjectUseCaseImpl
+    from keepclue.application.use_cases.update_project import UpdateProjectUseCaseImpl
 
     projects = _registry(tmp_path)
     projects.create(Project.create("api", "short"))
@@ -400,7 +400,7 @@ def test_update_project_rejects_an_over_budget_description(tmp_path):
 
 
 def test_list_projects_lists_registered_excluding_global(tmp_path):
-    from mnemo.application.use_cases.list_projects import ListProjectsUseCaseImpl
+    from keepclue.application.use_cases.list_projects import ListProjectsUseCaseImpl
 
     projects = _registry(tmp_path)
     projects.create(Project.create("api"))

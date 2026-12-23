@@ -25,6 +25,8 @@ def install_env(tmp_path, free_tcp_port):
     release.mkdir()
     prefix = tmp_path / "local tools"
     data = tmp_path / "personal" / "data"
+    # The legacy names: the 2026.12.18 release knows no others, and this one must still
+    # honour them.
     return {
         "PATH": f"{prefix}/bin:/usr/bin:/bin",
         "MNEMO_INSTALL_PREFIX": str(prefix),
@@ -60,9 +62,9 @@ def test_bad_checksum_leaves_existing_installation_in_place(tmp_path, install_en
     assert not list(current.parent.glob(".install.*"))
 
 
-@pytest.mark.skipif("MNEMO_TEST_ARCHIVE" not in os.environ, reason="requires a packaged build")
+@pytest.mark.skipif("TEST_ARCHIVE" not in os.environ, reason="requires a packaged build")
 def test_install_and_update_release_without_project_or_system_python(tmp_path, install_env):
-    archive = Path(os.environ["MNEMO_TEST_ARCHIVE"]).resolve()
+    archive = Path(os.environ["TEST_ARCHIVE"]).resolve()
     assets = tmp_path / "assets"
     (assets / archive.name).symlink_to(archive)
     (assets / "SHA256SUMS").write_bytes((archive.parent / "SHA256SUMS").read_bytes())
@@ -76,14 +78,14 @@ def test_install_and_update_release_without_project_or_system_python(tmp_path, i
 
     run("/bin/sh", stdin=INSTALLER.read_text())
     version = run("mnemo", "version")
-    assert version == os.environ["MNEMO_TEST_VERSION"]
+    assert version == os.environ["TEST_VERSION"]
     assert run("keepclue", "version") == version
     for suffix in ("-mcp", "-service"):
         assert os.access(prefix / "bin" / f"keepclue{suffix}", os.X_OK)
     active = (root / "current").resolve()
     assert active.name == version
     runtime = active / "python/bin/python3.13"
-    run(runtime, "-I", "-c", "import llama_cpp, onnxruntime, sqlite_vec, mnemo.adapters.mcp.service")
+    run(runtime, "-I", "-c", "import llama_cpp, onnxruntime, sqlite_vec, keepclue.adapters.mcp.service")
     with StdioAgent(install_env, command=str(prefix / "bin/keepclue-mcp"), cwd=tmp_path) as agent:
         assert agent.shake_hands()["serverInfo"] == {"name": "keepclue", "version": version}
         assert agent.request("tools/list")["result"]["tools"]
@@ -140,10 +142,10 @@ PREVIOUS = {
 }
 
 
-@pytest.mark.skipif("MNEMO_TEST_PREVIOUS_ARCHIVE" not in os.environ, reason="needs release fixture")
+@pytest.mark.skipif("TEST_PREVIOUS_ARCHIVE" not in os.environ, reason="needs release fixture")
 def test_upgrade_from_published_mnemo(tmp_path, install_env):
-    previous = Path(os.environ["MNEMO_TEST_PREVIOUS_ARCHIVE"]).resolve()
-    current = Path(os.environ["MNEMO_TEST_ARCHIVE"]).resolve()
+    previous = Path(os.environ["TEST_PREVIOUS_ARCHIVE"]).resolve()
+    current = Path(os.environ["TEST_ARCHIVE"]).resolve()
     digest = PREVIOUS[target(platform.system(), platform.machine())]
     with previous.open("rb") as stream:
         assert hashlib.file_digest(stream, "sha256").hexdigest() == digest
@@ -206,7 +208,7 @@ def test_upgrade_from_published_mnemo(tmp_path, install_env):
             pytest.fail("Legacy service did not exit after disconnect")
         time.sleep(0.1)
     assert legacy.is_symlink() and legacy.samefile(new)
-    assert run("mnemo", "version") == run("keepclue", "version") == os.environ["MNEMO_TEST_VERSION"]
+    assert run("mnemo", "version") == run("keepclue", "version") == os.environ["TEST_VERSION"]
     assert json.loads(run("keepclue", *query)) == before
     assert len(list(home.glob(".keepclue-backup-*/memory.db"))) == 1
     # Even on the same release, check the legacy path before switching or cleaning.

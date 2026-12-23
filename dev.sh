@@ -53,7 +53,7 @@ cmd_demo() {
     echo "--- store ---"
     uv run keepclue create-project demo
     uv run keepclue store "Use JWT with refresh rotation; httpOnly cookies" --type decision --project demo
-    uv run mnemo store "Always confirm destructive DB operations" --type rule --scope global
+    uv run keepclue store "Always confirm destructive DB operations" --type rule --scope global
     echo "--- search (project + global) ---"
     uv run keepclue search "destructive operations" --project demo
     echo "--- stats ---"
@@ -71,10 +71,10 @@ cmd_mcp() {
 cmd_stop() {
   pid_file="$(dirname "$DATA_DIR")/run/service.pid"
   if [ -f "$pid_file" ] && kill "$(cat "$pid_file")" 2>/dev/null; then
-    echo "Stopped mnemo-service (pid $(cat "$pid_file"))."
+    echo "Stopped keepclue-service (pid $(cat "$pid_file"))."
     rm -f "$pid_file"
   else
-    echo "No running mnemo-service."
+    echo "No running keepclue-service."
   fi
 }
 

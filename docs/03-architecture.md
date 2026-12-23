@@ -51,7 +51,7 @@ embedded embedder. Agents connect to it through thin shims. The optional generat
 
 ### 2. KeepClue service (core, one process)
 - **MCP router** (the `mcp` SDK's `MCPServer`): exposes the tools from [05-mcp-api.md](05-mcp-api.md). Every tool
-  call passes one boundary (`MnemoMCPServer.call_tool`) that runs calls one at a time in arrival order, binds the
+  call passes one boundary (`KeepClueMCPServer.call_tool`) that runs calls one at a time in arrival order, binds the
   calling agent's session id for the call, and returns any failure to the agent as a readable tool error.
 - **Write path**: `remember` commits the text, then schedules the vector. The
   [embedding scheduler](#deferred-embedding-async-vector-computation) handles backpressure.

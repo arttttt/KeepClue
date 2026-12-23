@@ -5,11 +5,11 @@ import pytest
 
 pytest.importorskip("sqlite_vec")
 
-from mnemo.adapters.embedding.hash_embedder import HashEmbedder
-from mnemo.application.fusion.fuser import Fuser
-from mnemo.application.recall.builder import build_recall_pipeline
-from mnemo.application.recall.request import RecallRequest
-from mnemo.domain.memory import Memory
+from keepclue.adapters.embedding.hash_embedder import HashEmbedder
+from keepclue.application.fusion.fuser import Fuser
+from keepclue.application.recall.builder import build_recall_pipeline
+from keepclue.application.recall.request import RecallRequest
+from keepclue.domain.memory import Memory
 from tests.support.sqlite_store import open_store
 
 

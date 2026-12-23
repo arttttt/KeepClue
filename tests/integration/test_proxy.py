@@ -1,7 +1,7 @@
-"""The `mnemo-mcp` proxy forwards agent calls to the shared service.
+"""The `keepclue-mcp` proxy forwards agent calls to the shared service.
 
 Exercises BOTH components together along the full agent path: a stdio MCP client
--> the `mnemo-mcp` proxy (subprocess) -> the `mnemo-service` (subprocess) -> the
+-> the `keepclue-mcp` proxy (subprocess) -> the `keepclue-service` (subprocess) -> the
 store, and back.
 """
 import os
@@ -70,8 +70,8 @@ async def _proxy_writes(host: str, port: int, data_dir, contents: list[str]) -> 
 def test_each_proxy_run_stamps_its_own_session_id(service, tmp_path):
     import anyio
 
-    from mnemo.adapters.embedding.hash_embedder import HashEmbedder
-    from mnemo.adapters.store.sqlite_vec_repository import SqliteRepositoryImpl
+    from keepclue.adapters.embedding.hash_embedder import HashEmbedder
+    from keepclue.adapters.store.sqlite_vec_repository import SqliteRepositoryImpl
 
     host, port = service
 
@@ -96,7 +96,7 @@ def test_proxy_spawns_the_service_when_down(free_tcp_port, tmp_path):
 
     host, port = "127.0.0.1", free_tcp_port
     data_dir = tmp_path / "data"
-    pidfile = data_dir.parent / "run" / "service.pid"  # ~/.mnemo/run mirror
+    pidfile = data_dir.parent / "run" / "service.pid"  # ~/.keepclue/run mirror
 
     async def flow():
         from mcp.client.session import ClientSession
@@ -125,7 +125,7 @@ def test_proxy_spawns_the_service_when_down(free_tcp_port, tmp_path):
 
 
 def test_proxy_reconnects_after_the_service_is_killed(free_tcp_port, tmp_path):
-    """Mid-session the service dies (the `mnemo reindex` scenario kills it). The next call
+    """Mid-session the service dies (the `keepclue reindex` scenario kills it). The next call
     must respawn it and succeed, instead of leaving the connector wedged on a dead stream."""
     import signal
     import socket

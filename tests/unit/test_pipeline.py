@@ -3,12 +3,12 @@ from __future__ import annotations
 
 import pytest
 
-from mnemo.application.pipeline.context import PipelineContext
-from mnemo.application.pipeline.errors import PipelineError
-from mnemo.application.pipeline.job import JOB, Job
-from mnemo.application.pipeline.pipeline import Pipeline
-from mnemo.application.pipeline.slot import Slot
-from mnemo.domain.scope import Scope
+from keepclue.application.pipeline.context import PipelineContext
+from keepclue.application.pipeline.errors import PipelineError
+from keepclue.application.pipeline.job import JOB, Job
+from keepclue.application.pipeline.pipeline import Pipeline
+from keepclue.application.pipeline.slot import Slot
+from keepclue.domain.scope import Scope
 
 NUMBERS: Slot[tuple[int, ...]] = Slot("numbers")
 TOTAL: Slot[int] = Slot("total")

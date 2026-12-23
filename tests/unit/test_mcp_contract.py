@@ -1,9 +1,9 @@
 """The MCP boundary enums must stay in sync with the domain enums (DRY guard)."""
 from typing import get_args
 
-from mnemo.adapters.mcp.server import MemoryTypeName, SearchScope, StoreScope
-from mnemo.domain.memory_type import MemoryType
-from mnemo.domain.scope import Scope
+from keepclue.adapters.mcp.server import MemoryTypeName, SearchScope, StoreScope
+from keepclue.domain.memory_type import MemoryType
+from keepclue.domain.scope import Scope
 
 
 def test_mcp_memory_type_literal_matches_domain():

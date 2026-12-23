@@ -18,7 +18,7 @@ _HEAVY = ("mcp", "pydantic", "anyio", "httpx", "numpy", "onnxruntime", "sqlite_v
 def test_importing_the_proxy_loads_nothing_heavy():
     probe = (
         "import sys\n"
-        "import mnemo.adapters.mcp.proxy\n"
+        "import keepclue.adapters.mcp.proxy\n"
         f"print(','.join(m for m in {_HEAVY!r} if m in sys.modules))\n"
     )
     result = subprocess.run(

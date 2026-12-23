@@ -4,8 +4,8 @@ import pytest
 
 def _executors(tmp_path):
     pytest.importorskip("sqlite_vec")
-    from mnemo.adapters.store.executors import SqlReadExecutor, SqlWriteExecutor
-    from mnemo.adapters.store.sqlite_connections import SqliteConnections
+    from keepclue.adapters.store.executors import SqlReadExecutor, SqlWriteExecutor
+    from keepclue.adapters.store.sqlite_connections import SqliteConnections
 
     conns = SqliteConnections(str(tmp_path / "x.db"))
     return conns, SqlReadExecutor(conns), SqlWriteExecutor(conns)
@@ -43,7 +43,7 @@ def test_write_returns_work_result(tmp_path):
 
 
 def test_snapshot_read_runs_multiple_statements_and_returns(tmp_path):
-    from mnemo.adapters.store.transaction import SnapshotRead
+    from keepclue.adapters.store.transaction import SnapshotRead
 
     conns, read, write = _executors(tmp_path)
     write.execute(lambda c: c.execute("CREATE TABLE t (x INTEGER)"))

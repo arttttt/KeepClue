@@ -5,12 +5,12 @@ import pytest
 
 pytest.importorskip("sqlite_vec")
 
-from mnemo.adapters.embedding.hash_embedder import HashEmbedder
-from mnemo.adapters.embedding.sync_embedding_scheduler import SyncEmbeddingScheduler
-from mnemo.adapters.session.in_process_session_provider import InProcessSessionProvider
-from mnemo.application.project_gate import ProjectGate
-from mnemo.application.use_cases.get_memory import GetMemoryUseCaseImpl
-from mnemo.application.use_cases.remember_memory import RememberMemoryUseCaseImpl
+from keepclue.adapters.embedding.hash_embedder import HashEmbedder
+from keepclue.adapters.embedding.sync_embedding_scheduler import SyncEmbeddingScheduler
+from keepclue.adapters.session.in_process_session_provider import InProcessSessionProvider
+from keepclue.application.project_gate import ProjectGate
+from keepclue.application.use_cases.get_memory import GetMemoryUseCaseImpl
+from keepclue.application.use_cases.remember_memory import RememberMemoryUseCaseImpl
 from tests.support.sqlite_store import open_store
 
 

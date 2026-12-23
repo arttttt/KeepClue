@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""LongMemEval retrieval benchmark — mnemo SEARCH path only (LLM-free), turn granularity.
+"""LongMemEval retrieval benchmark — keepclue SEARCH path only (LLM-free), turn granularity.
 
 Runs the PUBLIC LongMemEval benchmark (Wu et al., ICLR 2025; HF xiaowu0162/longmemeval-cleaned)
-through mnemo's real search so the numbers are directly comparable to peers that report it
+through keepclue's real search so the numbers are directly comparable to peers that report it
 (doobidoo/mcp-memory-service, Zep, mem0). Like locomo.py this validates the harness MACHINERY
-against a public standard — LongMemEval is CONVERSATIONAL chat history, NOT mnemo's project-fact
+against a public standard — LongMemEval is CONVERSATIONAL chat history, NOT keepclue's project-fact
 domain, so read it as cross-system comparability, not a real-domain measure.
 
 Per question: register a project (= question_id), ingest each chat TURN of its haystack as a memory
@@ -12,7 +12,7 @@ tagged session:<sid> (TURN granularity — a whole session exceeds the 512-token
 run `search(question)` scoped to that project and score SESSION-LEVEL recall@k / NDCG@k / MRR against
 answer_session_ids (a gold session is "found" if ANY of its turns is retrieved in top-k). Abstention
 (`_abs`) instances are SKIPPED for retrieval, per the benchmark's own convention (no GT answer
-location). Turns over the per-type token cap are skipped and counted (a real mnemo limitation: it
+location). Turns over the per-type token cap are skipped and counted (a real keepclue limitation: it
 stores short facts, not long chat turns).
 
     python -m tools.eval.longmemeval --data <longmemeval_s.json> --embedder pplx --subset 48
@@ -30,7 +30,7 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
-from mnemo.application.use_cases.create_project import ProjectAlreadyExists
+from keepclue.application.use_cases.create_project import ProjectAlreadyExists
 
 from tools.eval import core
 
@@ -98,7 +98,7 @@ def run_question(container, item: dict, k_list: list[int]) -> tuple[set, list, l
                     type="working-notes", scope="project", project=slug, tags=[f"session:{sid}"],
                 )
             except ValueError:
-                skipped += 1  # over the per-type token cap — mnemo stores short facts, not long turns
+                skipped += 1  # over the per-type token cap — keepclue stores short facts, not long turns
                 continue
             id_to_sid[r.id] = sid
     gold = set(item["answer_session_ids"])
@@ -148,7 +148,7 @@ def evaluate(container, items: list[dict], k_list: list[int]) -> dict:
 
 def print_report(report: dict, meta: dict, k_list: list[int]) -> None:
     bar = "=" * 84
-    print(f"\n{bar}\nLongMemEval retrieval (mnemo search, turn granularity, session-level recall)\n{bar}")
+    print(f"\n{bar}\nLongMemEval retrieval (keepclue search, turn granularity, session-level recall)\n{bar}")
     print(f"embedder={meta['embedder']}  data={meta['data']}  questions={meta['n_questions']}  "
           f"skipped_turns_over_cap={report['skipped_turns_over_cap']}")
     header = "slice".ljust(28) + "n".rjust(4) + "  " + "  ".join(f"R@{k}".rjust(7) for k in k_list) + \
@@ -178,7 +178,7 @@ def main() -> None:
     p.add_argument("--types", default=None, help="comma-separated question_type filter")
     p.add_argument("--k", default="1,3,5,10,20")
     p.add_argument("--store-dir", type=Path, default=None)
-    p.add_argument("--models-dir", default=os.path.expanduser("~/.mnemo/models"))
+    p.add_argument("--models-dir", default=os.path.expanduser("~/.keepclue/models"))
     p.add_argument("--out", type=Path)
     args = p.parse_args()
 
@@ -189,7 +189,7 @@ def main() -> None:
 
     tmp = None
     if args.store_dir is None:
-        tmp = tempfile.TemporaryDirectory(prefix="mnemo-lmeval-")
+        tmp = tempfile.TemporaryDirectory(prefix="keepclue-lmeval-")
         store_dir = Path(tmp.name)
     else:
         store_dir = args.store_dir

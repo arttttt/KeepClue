@@ -7,12 +7,12 @@ import pytest
 
 pytest.importorskip("sqlite_vec")
 
-from mnemo.adapters.store.sqlite_connections import SqliteConnections
-from mnemo.adapters.store.sqlite_vec_extension import (
+from keepclue.adapters.store.sqlite_connections import SqliteConnections
+from keepclue.adapters.store.sqlite_vec_extension import (
     SqliteExtensionsUnavailable,
     load_sqlite_vec,
 )
-from mnemo.infrastructure.migrations import (
+from keepclue.infrastructure.migrations import (
     add_project_foreign_keys,
     drop_links_table,
     remap_retired_memory_types,

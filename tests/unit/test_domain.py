@@ -1,10 +1,10 @@
 import pytest
 
-from mnemo.domain.constants import GLOBAL_PROJECT
-from mnemo.domain.hashing import content_hash, normalize
-from mnemo.domain.memory import Memory
-from mnemo.domain.memory_type import MemoryType
-from mnemo.domain.scope import Scope
+from keepclue.domain.constants import GLOBAL_PROJECT
+from keepclue.domain.hashing import content_hash, normalize
+from keepclue.domain.memory import Memory
+from keepclue.domain.memory_type import MemoryType
+from keepclue.domain.scope import Scope
 
 
 def test_normalize_collapses_whitespace_and_lowercases():

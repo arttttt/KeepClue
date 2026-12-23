@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """LoCoMo Tier-1 retrieval benchmark — LLM-free, the SEARCH path only (no recall).
 
-Validates the harness machinery against a public standard; NOT a measure of mnemo on its
+Validates the harness machinery against a public standard; NOT a measure of keepclue on its
 real domain (project facts). Read the per-category breakdown, never the aggregate.
 
 Per conversation: register a project, ingest each dialog turn as a memory (tagged
@@ -24,8 +24,8 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
-from mnemo.application.results.search_result import SearchResult
-from mnemo.application.use_cases.create_project import ProjectAlreadyExists
+from keepclue.application.results.search_result import SearchResult
+from keepclue.application.use_cases.create_project import ProjectAlreadyExists
 
 from tools.eval import core
 
@@ -107,7 +107,7 @@ def evaluate(container, data, id_to_dia, k_list, conversations, abstention):
 
 def print_report(report, meta, k_list):
     bar = "=" * 78
-    print(f"\n{bar}\nLoCoMo Tier-1 retrieval (mnemo search, no recall)\n{bar}")
+    print(f"\n{bar}\nLoCoMo Tier-1 retrieval (keepclue search, no recall)\n{bar}")
     print(f"embedder={meta['embedder']} conversations={meta['conversations']} "
           f"turns={meta['n_turns']} questions={report['n_questions']}")
     header = "slice".ljust(22) + "n".rjust(5) + "  " + "  ".join(f"R@{k}".rjust(7) for k in k_list) + "   MRR".rjust(9)
@@ -146,7 +146,7 @@ def main():
     p.add_argument("--embedder", default="pplx", choices=["pplx", "hash"])
     p.add_argument("--data", type=Path, default=core.DEFAULT_DATA)
     p.add_argument("--store-dir", type=Path, default=None)
-    p.add_argument("--models-dir", default=os.path.expanduser("~/.mnemo/models"))
+    p.add_argument("--models-dir", default=os.path.expanduser("~/.keepclue/models"))
     p.add_argument("--conversations", type=int, default=None)
     p.add_argument("--max-turns", type=int, default=None)
     p.add_argument("--k", default="1,3,5,10,20")
@@ -159,7 +159,7 @@ def main():
 
     tmp = None
     if args.store_dir is None:
-        tmp = tempfile.TemporaryDirectory(prefix="mnemo-locomo-")
+        tmp = tempfile.TemporaryDirectory(prefix="keepclue-locomo-")
         store_dir = Path(tmp.name)
     else:
         store_dir = args.store_dir

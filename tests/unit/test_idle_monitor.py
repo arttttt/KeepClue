@@ -6,7 +6,7 @@ flock-backed liveness is exercised in tests/integration/test_idle_exit.py.
 import threading
 import time
 
-from mnemo.adapters.mcp.idle_monitor import IdleMonitor
+from keepclue.adapters.mcp.idle_monitor import IdleMonitor
 
 
 class _Probe:

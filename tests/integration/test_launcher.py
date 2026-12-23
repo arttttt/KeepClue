@@ -7,9 +7,9 @@ taken port and crash on bind().
 """
 import pytest
 
-from mnemo.adapters.mcp import launcher
-from mnemo.adapters.mcp.run_paths import run_dir
-from mnemo.infrastructure.config import Config
+from keepclue.adapters.mcp import launcher
+from keepclue.adapters.mcp.run_paths import run_dir
+from keepclue.infrastructure.config import Config
 
 
 class _FakeProc:
@@ -36,7 +36,7 @@ class _FakeProc:
 
 def _config(tmp_path, *, ready_timeout=0.2):
     return Config(
-        data_dir=str(tmp_path / "data"),  # run_dir = tmp_path/run (off the real ~/.mnemo)
+        data_dir=str(tmp_path / "data"),  # run_dir = tmp_path/run (off the real ~/.keepclue)
         embedder="hash",
         service_ready_timeout=ready_timeout,
     )

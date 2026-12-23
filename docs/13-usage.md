@@ -202,7 +202,7 @@ content. Setup leaves a file alone when it cannot change it safely: not valid JS
 value (`"mnemo_*": "deny"`, say), which KeepClue's rules would otherwise override. It then reports the
 client as failed and prints the rules to add by hand. On Python 3.10, which cannot read TOML, it
 prints Kimi Code's rules instead of writing them. `claude mcp add` refuses a server that is already
-there, so on a machine where mnemo is wired, `setup claude-code` reports that failure but still adds
+there, so on a machine where KeepClue is wired, `setup claude-code` reports that failure but still adds
 the rules.
 
 Prefer to wire it by hand? Point the client's MCP config (stdio transport) at `keepclue-mcp`, e.g. for

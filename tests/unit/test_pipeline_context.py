@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import pytest
 
-from mnemo.application.pipeline.context import PipelineContext
-from mnemo.application.pipeline.errors import PipelineError
-from mnemo.application.pipeline.slot import Slot
+from keepclue.application.pipeline.context import PipelineContext
+from keepclue.application.pipeline.errors import PipelineError
+from keepclue.application.pipeline.slot import Slot
 
 COUNT: Slot[int] = Slot("count")
 ITEMS: Slot[tuple[int, ...]] = Slot("items")
