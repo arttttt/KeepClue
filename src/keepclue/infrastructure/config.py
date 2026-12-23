@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeVar
@@ -113,9 +114,9 @@ class Config:
             data_dir = data_dir or str(root / "data")
             models_dir = models_dir or str(root / "models")
         private_directory(Path(data_dir))
-        home = Path(data_dir).parent
-        if home.name in (".keepclue", ".mnemo"):  # holds nothing but data, models and run
-            close_to_others(home)
+        parent = os.path.dirname(data_dir)
+        if parent in (os.path.expanduser("~/.keepclue"), os.path.expanduser("~/.mnemo")):
+            close_to_others(Path(parent))  # holds nothing but data, models and runtime files
         return Config(
             data_dir=data_dir,
             embedder=setting("EMBEDDER", "pplx"),

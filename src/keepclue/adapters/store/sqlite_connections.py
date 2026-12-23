@@ -19,7 +19,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from keepclue.adapters.private_files import private_file
+from keepclue.adapters.private_files import close_file_to_others, private_file
 from keepclue.adapters.store.sqlite_vec_extension import load_sqlite_vec
 
 
@@ -27,7 +27,11 @@ class SqliteConnections:
     def __init__(self, path: str) -> None:
         database = Path(path).expanduser()
         database.parent.mkdir(parents=True, exist_ok=True)
-        private_file(database)  # SQLite gives its -wal and -shm files the same access
+        private_file(database)
+        # SQLite creates these with the access of the database, but goes on using the ones a
+        # killed process has left, and memories are in them too.
+        for suffix in ("-wal", "-shm"):
+            close_file_to_others(database.with_name(database.name + suffix))
         self._path = path
         self._write_lock = threading.Lock()
         self._writer = self._open()

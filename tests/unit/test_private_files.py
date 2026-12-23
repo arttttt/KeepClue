@@ -46,15 +46,17 @@ def test_the_folder_of_an_earlier_release_is_closed_to_others(tmp_path, monkeypa
     assert _mode(home) == 0o700
 
 
-def test_a_folder_the_user_chose_keeps_its_access(tmp_path, monkeypatch):
+@pytest.mark.parametrize("name", ["shared", ".keepclue"])
+def test_a_folder_the_user_chose_keeps_its_access(tmp_path, monkeypatch, name):
     """It may be a volume or a project, with other things in and beside it."""
-    volume = tmp_path / "volume"
-    volume.mkdir()
-    for folder in (tmp_path, volume):
+    parent, volume = tmp_path / name, tmp_path / name / "volume"
+    volume.mkdir(parents=True)
+    for folder in (parent, volume):
         folder.chmod(0o775)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.setenv("KEEPCLUE_DATA_DIR", str(volume))
     Config.from_env()
-    assert (_mode(tmp_path), _mode(volume)) == (0o775, 0o775)
+    assert (_mode(parent), _mode(volume)) == (0o775, 0o775)
 
 
 def test_access_the_owner_gave_up_is_not_returned(tmp_path):
@@ -84,3 +86,15 @@ def test_the_store_and_its_wal_are_private(tmp_path):
     with opened_store(tmp_path, 8, projects=("api",)):
         for name in ("memory.db", "memory.db-wal", "memory.db-shm"):
             assert _mode(tmp_path / name) == 0o600, name
+
+
+def test_a_wal_left_by_a_killed_process_is_closed_too(tmp_path):
+    pytest.importorskip("sqlite_vec")
+    from tests.support.sqlite_store import opened_store
+
+    names = ("memory.db", "memory.db-wal", "memory.db-shm")
+    with opened_store(tmp_path, 8, projects=("api",)):  # still open, so the files stay
+        for name in names:
+            (tmp_path / name).chmod(0o644)
+        with opened_store(tmp_path, 8):
+            assert [_mode(tmp_path / name) for name in names] == [0o600] * 3
