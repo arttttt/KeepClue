@@ -40,7 +40,8 @@ cmd_connector() {
     echo "error: 'cargo' not found — install Rust: https://rustup.rs/" >&2
     return 1
   }
-  cargo build --release --locked --manifest-path connector/Cargo.toml || return 1
+  cargo build --release --locked --manifest-path connector/Cargo.toml \
+    --target-dir connector/target || return 1
   # Removed first, so that connectors already running keep the file they started from.
   rm -f "$VENV/bin/keepclue-mcp" "$VENV/bin/mnemo-mcp"
   cp connector/target/release/keepclue-mcp "$VENV/bin/keepclue-mcp"

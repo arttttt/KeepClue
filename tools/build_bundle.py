@@ -54,8 +54,13 @@ def build() -> None:
         raise SystemExit("Build in a uv-managed Python 3.13 virtual environment")
     if not (packages / "keepclue/adapters/cli/app.py").is_file():
         raise SystemExit("Run uv sync --locked --no-editable before packaging")
-    # Always asked for: a program left from an earlier build would go unnoticed.
-    subprocess.run(["cargo", "build", "--release", "--locked"], cwd=CONNECTOR, check=True)
+    # Always asked for, and in this place whatever cargo's own settings say: a program left
+    # from an earlier build would go unnoticed.
+    subprocess.run(
+        ["cargo", "build", "--release", "--locked", "--target-dir=target"],
+        cwd=CONNECTOR, check=True,
+    )
+    connector = CONNECTOR / "target/release/keepclue-mcp"
 
     name = target(platform.system(), platform.machine())
     # The archive and its top folder keep the old name: installed updaters look for it.
@@ -81,7 +86,7 @@ def build() -> None:
         for entry in distribution("keepclue").entry_points:
             if entry.group == "console_scripts":
                 add(ROOT / "tools/bundle/launch.sh", Path("bin") / entry.name)
-        add(CONNECTOR / "target/release/keepclue-mcp", Path("bin/keepclue-mcp"))
+        add(connector, Path("bin/keepclue-mcp"))
         # TODO(KeepClue): remove the legacy name after two transition releases.
         legacy = tarfile.TarInfo("mnemo/bin/mnemo-mcp")
         legacy.type = tarfile.SYMTYPE
@@ -90,7 +95,7 @@ def build() -> None:
         for text in connector_licenses():
             add(text, Path("licenses") / text.parent.name / text.name)
         if platform.system() == "Linux":  # the installer refuses an older system
-            needed = glibc.as_text(glibc.minimum([runtime, packages, CONNECTOR])).encode()
+            needed = glibc.as_text(glibc.minimum([runtime, packages, connector])).encode()
             info = tarfile.TarInfo("mnemo/glibc")
             info.size = len(needed)
             archive.addfile(info, io.BytesIO(needed))
