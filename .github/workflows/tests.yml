@@ -96,7 +96,7 @@ jobs:
         shell: bash # runs with -o pipefail, so pytest's exit status survives the tee
         env:
           COLUMNS: "250" # keep pytest's one-line failure summaries from being cut short
-          TESTS: ${{ endsWith(matrix.target, 'arm64') && 'tests/integration/test_connector_failures.py tests/integration/test_idle_exit.py tests/integration/test_launcher.py tests/integration/test_service_control.py' || '' }}
+          TESTS: ${{ endsWith(matrix.target, 'arm64') && 'tests/integration/test_connector_failures.py tests/integration/test_idle_exit.py tests/integration/test_launcher_cli.py tests/integration/test_service_control.py' || '' }}
         run: |
           # shellcheck disable=SC2086 # a list of files, or nothing for the whole suite
           uv run --locked --extra dev pytest $TESTS 2>&1 | tee pytest.log
@@ -135,13 +135,17 @@ jobs:
         shell: bash
         env:
           TEST_ARCHIVE: ${{ github.workspace }}/dist/mnemo-${{ matrix.target }}.tar.gz
-          TEST_PREVIOUS_ARCHIVE: ${{ runner.temp }}/mnemo-2026.12.18.tar.gz
+          TEST_PREVIOUS_ARCHIVES: ${{ runner.temp }}/previous
         run: |
-          # Exercise the actual pre-rename installer. The test verifies pinned SHA-256
-          # digests before using any files from this release.
-          curl -fsSL --retry 3 --max-time 180 \
-            "https://github.com/arttttt/mnemo/releases/download/2026.12.18/$(basename "$TEST_ARCHIVE")" \
-            -o "$TEST_PREVIOUS_ARCHIVE"
+          # Exercise the installers people have: the one before the rename and the one with the
+          # connector in Python. The test verifies pinned SHA-256 digests before using any
+          # files from these releases.
+          mkdir "$TEST_PREVIOUS_ARCHIVES"
+          for release in 2026.12.18 2026.12.19; do
+            curl -fsSL --retry 3 --max-time 180 \
+              "https://github.com/arttttt/KeepClue/releases/download/$release/$(basename "$TEST_ARCHIVE")" \
+              -o "$TEST_PREVIOUS_ARCHIVES/$release.tar.gz"
+          done
           TEST_VERSION=$(uv version --short --frozen)
           export TEST_VERSION
           uv run --locked --extra dev pytest -q tests/integration/test_installer.py

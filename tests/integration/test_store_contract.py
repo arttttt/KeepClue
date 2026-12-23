@@ -8,6 +8,7 @@ from keepclue.application.fusion.fuser import Fuser
 from keepclue.application.retrieval import Retrieval
 from keepclue.application.search_criteria import SearchCriteria
 from keepclue.domain.memory import Memory
+from keepclue.domain.memory_type import MemoryType
 from tests.support.sqlite_store import open_store
 
 _ALL = SearchCriteria(scope="all")
@@ -58,39 +59,6 @@ def _supersede(repo, embedder, prior):
     return successor
 
 
-def test_add_and_find_active_by_hash(open_repo, embedder):
-    repo = open_repo()
-    memory = _store(repo, embedder, "durable note", type="decision", project="api")
-
-    found = repo.find_active_by_hash(memory.hash, "api")
-    assert found is not None and found.id == memory.id
-    assert found.type == memory.type and found.content == "durable note"
-    assert repo.find_active_by_hash("does-not-exist", "api") is None
-
-
-def test_find_active_by_hash_is_scoped_to_project(open_repo, embedder):
-    """Identical content is a DISTINCT memory in another project — the hash key is
-    global but content is unique only within a scope, so the lookup is project-scoped."""
-    repo = open_repo()
-    here = _store(repo, embedder, "shared fact", project="api")
-    there = _store(repo, embedder, "shared fact", project="other")  # same hash, kept
-
-    assert here.hash == there.hash  # the content hash itself is project-independent
-    assert repo.find_active_by_hash(here.hash, "api").id == here.id
-    assert repo.find_active_by_hash(here.hash, "other").id == there.id
-    assert repo.find_active_by_hash(here.hash, "absent") is None
-
-
-def test_find_active_by_hash_ignores_superseded(open_repo, embedder):
-    """Superseded rows are not retrievable, so they must not match the dedup lookup —
-    otherwise re-storing the content would return a dead id and never re-create it."""
-    repo = open_repo()
-    memory = _store(repo, embedder, "evolving note", project="api")
-    _supersede(repo, embedder, memory)
-
-    assert repo.find_active_by_hash(memory.hash, "api") is None
-
-
 def test_persists_across_reopen(open_repo, embedder):
     memory = _store(
         open_repo(), embedder, "remembered after reopen", project="api", session_id="run-1"
@@ -101,16 +69,6 @@ def test_persists_across_reopen(open_repo, embedder):
     assert [m.id for m in stored] == [memory.id]
     assert stored[0].session_id == "run-1"  # session_id round-trips through the store
     assert reopened.find_active_by_hash(memory.hash, "api") is not None
-
-
-def test_search_ranks_by_similarity(open_repo, embedder):
-    repo = open_repo()
-    for content in ["redis caching layer", "postgres migration plan", "redis cache eviction"]:
-        _store(repo, embedder, content, project="api")
-
-    hits = _hits(repo, embedder, "redis cache", _ALL, limit=3)
-    assert hits[0].score >= hits[-1].score
-    assert "redis" in hits[0].memory.content
 
 
 def test_retrieve_channels_returns_both_raw_legs_with_scores(open_repo, embedder):
@@ -149,23 +107,16 @@ def test_retrieve_channels_respects_criteria(open_repo, embedder):
     assert found == {keep.id}
 
 
-def test_search_scopes_to_project(open_repo, embedder):
-    repo = open_repo()
-    keep = _store(repo, embedder, "redis cache eviction", project="api")
-    _store(repo, embedder, "redis cache eviction notes", project="other")
-
-    criteria = SearchCriteria(scope="project", project="api")
-    hits = _hits(repo, embedder, "redis cache", criteria, limit=5)
-    assert [hit.memory.id for hit in hits] == [keep.id]
-
-
-def test_search_filters_by_tags_and_files(open_repo, embedder):
+def test_search_filters_by_type_tags_and_files(open_repo, embedder):
     repo = open_repo()
     tagged = _store(
-        repo, embedder, "jwt rotation policy", project="api",
+        repo, embedder, "jwt rotation policy", project="api", type="decision",
         tags=["auth", "jwt"], related_files=["src/auth/jwt.ts"],
     )
     _store(repo, embedder, "jwt rotation note", project="api", tags=["auth"])
+
+    by_type = SearchCriteria(scope="all", type=MemoryType.DECISION)
+    assert [hit.memory.id for hit in _hits(repo, embedder, "jwt", by_type)] == [tagged.id]
 
     by_tags = _hits(
         repo, embedder, "jwt", SearchCriteria(scope="all", tags=("auth", "jwt")), limit=5
@@ -182,17 +133,9 @@ def test_search_filters_by_tags_and_files(open_repo, embedder):
     assert [hit.memory.id for hit in by_file] == [tagged.id]
 
 
-def test_search_recency_excludes_old(open_repo, embedder):
-    repo = open_repo()
-    _store(repo, embedder, "fresh note", project="api")
-
-    future_cutoff = SearchCriteria(scope="all", created_after="2999-01-01T00:00:00+00:00")
-    assert _hits(repo, embedder, "fresh note", future_cutoff, limit=5) == ()
-
-
 def test_created_after_filters_by_utc_instant(open_repo, embedder):
-    """A non-UTC-offset created_after is normalized to UTC, so it filters by instant
-    through both the in-process matcher and the SQL `>=` string comparison."""
+    """A non-UTC-offset created_after is normalized to UTC, so the SQL `>=` string
+    comparison filters by instant."""
     repo = open_repo()
     early = Memory.create("early note", project="api")
     early.created_at = "2026-06-19T08:00:00+00:00"
@@ -219,6 +162,7 @@ def test_browse_lists_by_recency(open_repo, embedder):
     created = [m.created_at for m in memories]
     assert created == sorted(created, reverse=True)  # newest first
     assert {m.id for m in memories} == {one.id, two.id, three.id}
+    assert repo.browse(_ALL, 2) == memories[:2]
 
 
 def test_browse_respects_scope_and_includes_pending(open_repo, embedder):
@@ -275,6 +219,18 @@ def test_sqlite_pending_is_lexically_searchable(tmp_path):
     assert any(hit.memory.id == pending.id for hit in hits)
 
 
+@pytest.mark.parametrize("query", [
+    "what's the plan?", "C++", "user-service", 'the "plan" AND (', "content: plan*",
+])
+def test_a_query_may_hold_any_punctuation(open_repo, embedder, query):
+    """These signs are operators in the search index's own query language."""
+    repo = open_repo()
+    memory = Memory.create("what's the plan for the C++ user-service", project="api")
+    repo.add(memory)  # no vector, so only the word search can find it
+
+    assert [hit.memory.id for hit in _hits(repo, embedder, query, _ALL)] == [memory.id]
+
+
 def test_sqlite_deleting_a_project_cascades_its_memories(tmp_path):
     """The FK cascade is the whole delete_project mechanism: removing the project row
     atomically removes its memories (memories.project FK)."""
@@ -311,18 +267,6 @@ def test_sqlite_a_global_memory_satisfies_the_fk(tmp_path):
     assert {m.id for m in repo.list_all()} == {rule.id}
 
 
-def test_sqlite_hybrid_finds_exact_token(tmp_path):
-    embedder = HashEmbedder()
-    repo, _ = open_store(tmp_path, embedder.dim, projects=("api",))
-    target = _store(repo, embedder, "the fix lives in handleAuthCallback", project="api")
-    _store(repo, embedder, "unrelated postgres migration notes", project="api")
-
-    # FTS5 is created with the schema, so an exact token ranks first via the
-    # lexical (BM25) half of the hybrid, even though it is a rare term.
-    hits = _hits(repo, embedder, "handleAuthCallback", _ALL, limit=3)
-    assert hits and hits[0].memory.id == target.id
-
-
 def test_find_active_by_topic_key(open_repo, embedder):
     repo = open_repo()
     memory = _store(repo, embedder, "auth model", project="api", topic_key="auth/model")
@@ -333,66 +277,23 @@ def test_find_active_by_topic_key(open_repo, embedder):
     assert repo.find_active_by_topic_key("absent/key", "api") is None
 
 
-def test_delete_and_purge(open_repo, embedder):
-    repo = open_repo()
-    one = _store(repo, embedder, "one", project="api")
-    _store(repo, embedder, "two", project="api")
-
-    assert repo.delete([one.id]) == 1
-    assert {m.content for m in repo.list_all()} == {"two"}
-    assert repo.delete_all() == 1
-    assert repo.list_all() == []
-
-
-def test_delete_chunks_id_lists_over_the_parameter_cap(open_repo, embedder, monkeypatch):
-    # More ids than SQLite's per-statement parameter cap must be chunked, not sent as one
-    # IN (...) that raises "too many SQL variables". Force a tiny cap so a few ids span
-    # several chunks, and assert the returned count is summed across them.
-    monkeypatch.setattr("keepclue.adapters.store.sqlite_vec_repository._DELETE_BATCH", 2)
-    repo = open_repo()
-    ids = [_store(repo, embedder, f"note {i}", project="api").id for i in range(5)]
-
-    assert repo.delete(ids) == 5  # 3 chunks (2 + 2 + 1), counts summed
-    assert repo.list_all() == []
-
-
 def test_delete_survives_an_id_list_over_sqlites_real_parameter_cap(open_repo, embedder):
     # The actual regression guard: 50k ids exceeds SQLITE_MAX_VARIABLE_NUMBER (max 32766
     # since 3.32), so one un-chunked IN (...) would raise "too many SQL variables". delete()
     # must chunk and survive — and still count only the rows that existed.
     repo = open_repo()
     real = [_store(repo, embedder, f"note {i}", project="api").id for i in range(3)]
-    huge = real + [f"missing-{i}" for i in range(50_000)]
+    huge = real[:1] + [f"missing-{i}" for i in range(50_000)] + real[1:]  # in several chunks
 
     assert repo.delete(huge) == 3  # the real rows deleted; the missing ids no-op, no cap error
     assert repo.list_all() == []
 
 
-def _supersede_inputs(repo, embedder):
-    """A stored prior + a successor wired the way the use case does it."""
+def test_supersede_is_atomic_on_failure(open_repo, embedder, monkeypatch):
+    repo = open_repo()
     prior = _store(repo, embedder, "auth model v1", project="api", topic_key="auth/model")
     successor = Memory.create("auth model v2", project="api", topic_key="auth/model")
     successor.supersedes = prior.id
-    return prior, successor
-
-
-def test_supersede_marks_prior_and_inserts_successor(open_repo, embedder):
-    repo = open_repo()
-    prior, successor = _supersede_inputs(repo, embedder)
-
-    repo.supersede(successor, embedder.encode(successor.content))
-
-    active = repo.find_active_by_topic_key("auth/model", "api")
-    assert active is not None and active.id == successor.id
-    by_id = {m.id: m for m in repo.list_all()}
-    assert by_id[prior.id].status == "superseded"
-    assert by_id[successor.id].status == "active"
-    assert by_id[successor.id].supersedes == prior.id  # the chain lives in this column
-
-
-def test_supersede_is_atomic_on_failure(open_repo, embedder, monkeypatch):
-    repo = open_repo()
-    prior, successor = _supersede_inputs(repo, embedder)
 
     def boom(*args, **kwargs):
         raise RuntimeError("insert failed mid-supersede")

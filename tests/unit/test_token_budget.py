@@ -1,6 +1,4 @@
-"""TokenBudget — the shared write-path cap guard: count via the injected counter, reject (never
-truncate) over the cap, with a message assembled from subject / qualifier / advice. Pinned so the
-memory-content and project-description caps that both depend on it can't drift."""
+"""The size cap of a memory and of a project's description."""
 from __future__ import annotations
 
 import pytest
@@ -9,35 +7,16 @@ from keepclue.application.token_budget import TokenBudget
 
 
 class _Counter:
-    """A stand-in TokenCounter returning a fixed count, so the boundary is exact (no real tokenizer)."""
-
-    def __init__(self, tokens: int) -> None:
-        self._tokens = tokens
+    """Counts words, so the boundary is exact without a real tokenizer."""
 
     def count_tokens(self, text: str) -> int:
-        return self._tokens
+        return len(text.split())
 
 
-def _budget(tokens: int) -> TokenBudget:
-    return TokenBudget(_Counter(tokens))
-
-
-def test_within_and_exactly_at_the_cap_pass():
-    _budget(127).ensure_within("x", 128, subject="s", advice="fix it")  # under the cap
-    _budget(128).ensure_within("x", 128, subject="s", advice="fix it")  # exactly at the cap is fine
-
-
-def test_over_the_cap_raises_with_count_cap_and_advice():
+def test_the_cap_itself_fits_and_one_more_is_rejected_with_advice():
+    budget = TokenBudget(_Counter())
+    budget.ensure_within("one two", 2, subject="content", advice="condense it")
     with pytest.raises(ValueError) as exc:
-        _budget(200).ensure_within("x", 128, subject="content", advice="condense it")
-    msg = str(exc.value)
-    assert "content is 200 tokens, over the 128-token limit" in msg
-    assert msg.endswith("; condense it")  # the advice is the tail
-
-
-def test_qualifier_lands_right_after_the_limit():
-    with pytest.raises(ValueError) as exc:
-        _budget(200).ensure_within(
-            "x", 128, subject="content", qualifier=" for a 'rule' memory", advice="a"
-        )
-    assert "over the 128-token limit for a 'rule' memory; a" in str(exc.value)
+        budget.ensure_within("one two three", 2, subject="content", advice="condense it")
+    assert "content is 3 tokens, over the 2-token limit" in str(exc.value)
+    assert str(exc.value).endswith("; condense it")

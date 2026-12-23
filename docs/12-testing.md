@@ -20,9 +20,10 @@ tests/
 │   └── test_use_cases.py
 └── integration/
     ├── test_store_contract.py         # storage behavior and persistence
-    ├── test_container.py              # composition root wires a working use case
     ├── test_cli.py                    # CLI commands end-to-end
-    ├── test_mcp_server.py             # MCP tools registered + callable
+    ├── test_mcp_server.py             # what each MCP tool answers
+    ├── test_connector_contract.py     # the connector's protocol, on the real program
+    ├── test_connector_failures.py     # what happens when the service fails
     └── test_pplx_embedder.py          # real embedder (marked heavy)
 ```
 
@@ -33,7 +34,8 @@ tests/
 - **Heavy/networked tests are opt‑in:** real model integrations live behind `@pytest.mark.heavy` and
   are skipped unless explicitly requested.
 - **Ports enable isolation:** because use cases depend on ports, unit tests inject fakes — no MCP/DB needed to test core logic.
-- **One behavior per test;** integration tests assert the adapter honors its port contract.
+- **Each behavior is tested once,** at the boundary where a user would notice it broken. A test stays only
+  if it can fail for a realistic mistake that no other check catches.
 - **Determinism:** the `hash` embedder is deterministic, so semantic‑ranking assertions are stable in CI.
 
 ## Running tests
@@ -71,11 +73,13 @@ may behave differently on macOS, or to get a macOS archive before a release.
 Each 3.13 job builds the native archive and exercises the installer in a temporary
 directory before uploading. The checks cover the version, native imports, MCP
 startup, checksum rejection, updates, cleanup and persistence of a test memory.
-The workflow downloads the native Mnemo 2026.12.18 archive and checks its pinned
-digest before running that version's installer in a disposable home. The update
-test keeps the old MCP connector open and checks the service PID, stored record,
-backup, compatibility link and conflict handling. The platform artifact names
-still start with `mnemo-` so the released updater can download them.
+The workflow downloads the native archives of 2026.12.18, the last one named Mnemo,
+and 2026.12.19, the last one with the connector in Python. It checks their pinned
+digests before running each version's own installer in a disposable home. The update
+test keeps the old MCP connector open and checks the service PID and the stored
+record, and for 2026.12.18 also the backup, compatibility link and conflict handling.
+The platform artifact names still start with `mnemo-` so the released updaters can
+download them.
 
 A Linux build measures which glibc its native files need and fails above 2.39, the
 version of the pinned image. The archive carries the measured version, and the

@@ -1,7 +1,6 @@
 """Fuser: merge the two hybrid legs into one DENSE-FAVORED weighted-RRF pool and derive the
-per-query confidence signals — pure, no SQL. The weight has two telling endpoints (1.0 = dense
-alone, 0.5 = equal RRF) and a tuned default whose job is to keep dense leading WITHOUT burying a
-strong lexical match."""
+per-query confidence signals — pure, no SQL. The tuned default weight has to keep dense leading
+WITHOUT burying a strong lexical match."""
 from __future__ import annotations
 
 from keepclue.application.fusion.fuser import Fuser
@@ -30,15 +29,14 @@ def test_weight_one_ranks_by_dense_alone_with_a_lexical_tail():
     assert [m.memory.id for m in tail] == ["a", "b", "x", "y"]
 
 
-def test_weight_half_is_equal_weight_rrf():
-    # Equal weights reproduce plain RRF: with both legs ranking a,b,c oppositely, a and c clump
-    # at the top (tie → dense-first) and b sinks.
+def test_default_follows_dense_when_the_legs_disagree_completely():
+    # With equal weights the order would be a, c, b.
     channels = ChannelResults(
         dense=(_hit("a", 0.90), _hit("b", 0.85), _hit("c", 0.80)),
         lexical=(_hit("c", 9.0), _hit("b", 6.0), _hit("a", 3.0)),
     )
-    pool = Fuser(dense_weight=0.5).fuse(channels, limit=10).pool
-    assert [m.memory.id for m in pool] == ["a", "c", "b"]
+    pool = Fuser().fuse(channels, limit=10).pool
+    assert [m.memory.id for m in pool] == ["a", "b", "c"]
 
 
 def test_default_recovers_a_strong_lexical_match_dense_alone_would_bury():
@@ -47,23 +45,6 @@ def test_default_recovers_a_strong_lexical_match_dense_alone_would_bury():
     channels = ChannelResults(dense=(_hit("s", 0.9), _hit("g", 0.6)), lexical=(_hit("g", 9.0),))
     assert Fuser(dense_weight=1.0).fuse(channels, limit=10).pool[0].memory.id == "s"
     assert Fuser().fuse(channels, limit=10).pool[0].memory.id == "g"
-
-
-def test_pool_is_trimmed_to_limit():
-    channels = ChannelResults(
-        dense=tuple(_hit(c, 1.0 - i * 0.1) for i, c in enumerate("abcde")),
-        lexical=(),
-    )
-    pool = Fuser().fuse(channels, limit=3).pool
-    assert [m.memory.id for m in pool] == ["a", "b", "c"]
-
-
-def test_score_is_monotonic_with_position():
-    # The pool score is the fused weighted-RRF score, strictly decreasing best→worst.
-    pool = Fuser().fuse(
-        ChannelResults(dense=(_hit("a", 0.9), _hit("b", 0.1)), lexical=()), limit=10
-    ).pool
-    assert pool[0].score > pool[1].score
 
 
 def test_signals_capture_confidence_and_agreement():

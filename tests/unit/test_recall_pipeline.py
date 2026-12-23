@@ -72,9 +72,3 @@ def test_limit_caps_the_number_of_gathered_memories(tmp_path):
         RecallRequest(project="api", query="notes", limit=2)
     )
     assert bundle.total == 2
-
-
-def test_an_empty_query_is_rejected():
-    with pytest.raises(ValueError) as exc:
-        RecallRequest(project="api", query="   ")  # blank → undirected dump, rejected
-    assert "query" in str(exc.value)

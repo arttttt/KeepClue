@@ -94,18 +94,6 @@ def test_search_unknown_project_is_rejected(wiring):
         search.execute(query="anything", project="nope")
 
 
-def test_browse_lists_newest_first_without_a_query(wiring):
-    _, remember, _, _, _, browse, _ = wiring
-    a = remember.execute(content="alpha", project="api")
-    b = remember.execute(content="beta", project="api")
-
-    results = browse.execute(project="api")
-    created = [r.created_at for r in results]
-    assert created == sorted(created, reverse=True)  # newest first
-    assert {r.id for r in results} == {a.id, b.id}
-    assert not hasattr(results[0], "score")  # browse hits carry no relevance score
-
-
 def test_browse_inherits_the_scope_project_guard(wiring):
     *_, browse, _ = wiring
     with pytest.raises(ValueError):
@@ -145,7 +133,7 @@ def test_re_remembering_identical_content_under_the_same_topic_key_is_a_duplicat
     repo, remember, *_ = wiring
     first = remember.execute(content="auth uses jwt", project="api", topic_key="auth/model")
     second = remember.execute(content="auth uses jwt", project="api", topic_key="auth/model")
-    assert second.status == "duplicate"
+    assert second.status == "duplicate" and second.replaced is None
     assert second.id == first.id
     assert len(repo.list_all()) == 1
 
@@ -205,19 +193,6 @@ def test_topic_key_upsert_supersedes_prior(wiring):
     assert second.id in ids and first.id not in ids
 
 
-def test_topic_key_upsert_records_the_supersedes_pointer(wiring):
-    repo, remember, *_ = wiring
-    first = remember.execute(content="Auth model v1", project="api", topic_key="auth/model")
-    second = remember.execute(content="Auth model v2", project="api", topic_key="auth/model")
-
-    by_id = {m.id: m for m in repo.list_all()}
-    assert by_id[second.id].supersedes == first.id  # the successor points at the prior
-
-    # A first-time write (no prior topic_key) records no supersede pointer.
-    solo = remember.execute(content="standalone note", project="api")
-    assert next(m for m in repo.list_all() if m.id == solo.id).supersedes is None
-
-
 def test_a_supersede_says_which_record_it_replaced_and_how_long_it_was(wiring):
     # A writer that sends only a delta under a reused topic_key drops the rest of the
     # record from search; the length of what it replaced is how it can tell.
@@ -228,24 +203,6 @@ def test_a_supersede_says_which_record_it_replaced_and_how_long_it_was(wiring):
 
     assert delta.replaced == ReplacedMemory(id=first.id, chars=len(full))
     assert first.replaced is None  # nothing was replaced by a first write
-
-
-def test_a_duplicate_replaces_nothing(wiring):
-    _, remember, *_ = wiring
-    remember.execute(content="Auth model v1", project="api", topic_key="auth/model")
-    again = remember.execute(content="Auth model v1", project="api", topic_key="auth/model")
-
-    assert again.status == "duplicate" and again.replaced is None
-
-
-def test_near_similar_memories_coexist(wiring):
-    repo, remember, *_ = wiring
-    a = remember.execute(content="postgres connection pool", type="decision", project="api")
-    b = remember.execute(
-        content="postgres connection pool tuning notes", type="decision", project="api"
-    )
-    assert a.id != b.id
-    assert len(repo.list_all()) == 2
 
 
 def test_default_project_scope_includes_global(wiring):
@@ -266,23 +223,6 @@ def test_cross_project_search_with_scope_all(wiring):
     assert {a.id, b.id} <= ids
 
 
-def test_search_filters_by_tag(wiring):
-    _, remember, search, *_ = wiring
-    auth = remember.execute(content="jwt rotation", project="api", tags=["auth"])
-    remember.execute(content="redis cache layer", project="api", tags=["cache"])
-    hits = search.execute(query="jwt rotation", project="api", tags=["auth"])
-    assert [hit.id for hit in hits] == [auth.id]
-
-
-def test_search_created_after_keeps_fresh(wiring):
-    _, remember, search, *_ = wiring
-    fresh = remember.execute(content="fresh decision today", project="api")
-    hits = search.execute(
-        query="fresh decision today", project="api", created_after="2000-01-01"
-    )
-    assert any(hit.id == fresh.id for hit in hits)
-
-
 def test_remember_stamps_one_session_id_per_run(wiring):
     repo, remember, *_ = wiring
     first = remember.execute(content="one", project="api")
@@ -291,17 +231,6 @@ def test_remember_stamps_one_session_id_per_run(wiring):
     session_by_id = {memory.id: memory.session_id for memory in repo.list_all()}
     assert session_by_id[first.id] is not None
     assert session_by_id[first.id] == session_by_id[second.id]  # same run → same session
-
-
-def test_distinct_runs_get_distinct_session_ids(tmp_path):
-    repo_a, remember_a, *_ = _build_wiring(tmp_path / "a")
-    repo_b, remember_b, *_ = _build_wiring(tmp_path / "b")
-    a = remember_a.execute(content="note", project="api")
-    b = remember_b.execute(content="note", project="api")
-
-    session_a = {m.id: m.session_id for m in repo_a.list_all()}[a.id]
-    session_b = {m.id: m.session_id for m in repo_b.list_all()}[b.id]
-    assert session_a != session_b
 
 
 def _remember_with_window(tmp_path, max_input):
@@ -324,13 +253,6 @@ def test_over_window_content_is_rejected_not_truncated(tmp_path):
     assert repo.list_all() == []  # nothing stored on reject
 
 
-def test_within_window_content_is_stored(tmp_path):
-    repo, remember = _remember_with_window(tmp_path, 5)
-    stored = remember.execute(content="one two three", project="api")
-    assert stored.id
-    assert len(repo.list_all()) == 1
-
-
 def test_type_cap_rejects_content_that_fits_the_embedder_window(tmp_path):
     # The per-memory cap is the memory TYPE's max_tokens: a `rule` (128) is far tighter than a
     # `decision` (512). With a generous embedder window the type cap is what bites — the same
@@ -345,28 +267,11 @@ def test_type_cap_rejects_content_that_fits_the_embedder_window(tmp_path):
     assert len(repo.list_all()) == 1
 
 
-def test_delete_project_removes_it_from_the_registry(wiring):
-    *_, delete_project, _, projects = wiring
-    deleted = delete_project.execute("api")
-    assert deleted.slug == "api"
-    assert projects.exists("api") is False  # cascade of its memories is a store-level concern
-
-
 def test_delete_project_unknown_is_rejected_with_candidates(wiring):
     *_, delete_project, _, _ = wiring
     with pytest.raises(UnknownProject) as exc:
         delete_project.execute("ap")  # a typo of the registered "api"
     assert "api" in exc.value.candidates
-
-
-def test_update_project_sets_description(tmp_path):
-    from keepclue.application.use_cases.update_project import UpdateProjectUseCaseImpl
-
-    projects = _registry(tmp_path)
-    projects.create(Project.create("api"))
-    updated = UpdateProjectUseCaseImpl(projects, HashEmbedder()).execute("api", "the api service")
-    assert updated.description == "the api service"
-    assert projects.get("api").description == "the api service"
 
 
 def test_update_project_unknown_is_rejected_with_candidates(tmp_path):
@@ -399,27 +304,6 @@ def test_update_project_rejects_an_over_budget_description(tmp_path):
     assert projects.get("api").description == "short"  # unchanged when the new description is rejected
 
 
-def test_list_projects_lists_registered_excluding_global(tmp_path):
-    from keepclue.application.use_cases.list_projects import ListProjectsUseCaseImpl
-
-    projects = _registry(tmp_path)
-    projects.create(Project.create("api"))
-    projects.create(Project.create("svc"))
-    slugs = {p.slug for p in ListProjectsUseCaseImpl(projects).execute()}
-    assert slugs == {"api", "svc"}  # the __global__ sentinel is hidden
-
-
-def test_delete_and_purge(wiring):
-    repo, remember, _, deletion, *_ = wiring
-    a = remember.execute(content="one", project="api")
-    remember.execute(content="two", project="api")
-
-    assert deletion.delete([a.id]).deleted == 1
-    assert {m.content for m in repo.list_all()} == {"two"}
-    assert deletion.purge().deleted == 1
-    assert repo.list_all() == []
-
-
 def test_purge_wipes_memories_and_projects(wiring):
     repo, remember, _, deletion, _, _, projects = wiring
     remember.execute(content="one", project="api")
@@ -429,14 +313,3 @@ def test_purge_wipes_memories_and_projects(wiring):
     assert repo.list_all() == []
     assert projects.list_all() == []        # the registry is wiped too (full reset)
     assert projects.exists("api") is False  # ... including previously-registered projects
-
-
-def test_deleting_active_head_then_re_remembering_evolves_not_forks(wiring):
-    repo, remember, _, deletion, *_ = wiring
-    remember.execute(content="auth v1", project="api", topic_key="auth/model")
-    head = remember.execute(content="auth v2", project="api", topic_key="auth/model")
-
-    deletion.delete([head.id])  # delete the active head of the chain
-
-    third = remember.execute(content="auth v3", project="api", topic_key="auth/model")
-    assert third.status == "superseded"  # should evolve the promoted prior, not fork

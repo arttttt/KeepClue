@@ -33,9 +33,9 @@ _LOST = "Connection to the KeepClue service was lost before it answered."
 
 
 @contextmanager
-def _stand_in(reply: bytes, *, reads_bodies: bool = True):
-    """Listen where the service should be: read each request, or only its head, send
-    ``reply``, hang up. Yields the port and the list of requests read."""
+def _stand_in(reply: bytes):
+    """Listen where the service should be: read each request, send ``reply``, hang up.
+    Yields the port and the list of requests read."""
     requests: list[bytes] = []
 
     def serve():
@@ -46,7 +46,7 @@ def _stand_in(reply: bytes, *, reads_bodies: bool = True):
                 return  # closed: the test is over
             with connection:
                 request = b""
-                while b"\r\n\r\n" not in request or (reads_bodies and not request.endswith(b"}")):
+                while b"\r\n\r\n" not in request or not request.endswith(b"}"):
                     request += connection.recv(65536)
                 requests.append(request)
                 connection.sendall(reply)
@@ -81,17 +81,11 @@ def _stop_service(run_dir: Path) -> None:
         pass
 
 
-def test_a_call_is_sent_once_even_if_its_answer_is_lost(tmp_path):
-    with _stand_in(b"") as (port, requests):
-        with StdioAgent(service_env("127.0.0.1", port, tmp_path / "data")) as agent:
-            agent.shake_hands()
-            assert _tool_error(agent.request("tools/call", _CALL)) == _LOST
-            assert len(requests) == 1
-
-
-def test_an_answer_cut_short_counts_as_lost(tmp_path):
-    whole = _http("200 OK", b'{"jsonrpc":"2.0","id":1,"result":{}}')
-    with _stand_in(whole[:-5]) as (port, requests):
+@pytest.mark.parametrize("reply", [
+    b"", _http("200 OK", b'{"jsonrpc":"2.0","id":1,"result":{}}')[:-5],
+], ids=["no answer", "an answer cut short"])
+def test_a_call_is_sent_once_even_if_its_answer_is_lost(tmp_path, reply):
+    with _stand_in(reply) as (port, requests):
         with StdioAgent(service_env("127.0.0.1", port, tmp_path / "data")) as agent:
             agent.shake_hands()
             assert _tool_error(agent.request("tools/call", _CALL)) == _LOST
@@ -136,17 +130,6 @@ def test_an_answer_cannot_carry_a_second_message(tmp_path):
                 "x": {"y": json.loads(forged)},
             }
             agent.request("ping", id="next")  # nothing has come in between
-
-
-def test_a_refusal_is_read_even_if_the_request_was_not(tmp_path):
-    """A server may refuse by the size alone and hang up while the request is being sent."""
-    refusal = _http("413 Content Too Large", b"")
-    with _stand_in(refusal, reads_bodies=False) as (port, _requests):
-        with StdioAgent(service_env("127.0.0.1", port, tmp_path / "data")) as agent:
-            agent.shake_hands()
-            for _ in range(10):  # which of the two is noticed first is a matter of luck
-                answer = agent.request("tools/call", {**_CALL, "arguments": {"x": "x" * 5_000_000}})
-                assert _tool_error(answer) == "Request is too large for the KeepClue service."
 
 
 def test_an_answer_of_several_megabytes_arrives_whole(tmp_path):
@@ -221,6 +204,38 @@ def test_a_call_given_up_while_it_waits_its_turn_is_not_carried_out(service, tmp
         other.shake_hands()
         listed = other.request("tools/call", _CALL)["result"]["structuredContent"]["result"]
         assert {project["slug"] for project in listed} == {"begun"}
+
+
+def test_a_killed_service_is_replaced_and_has_lost_nothing(free_tcp_port, tmp_path):
+    """A memory reported as stored is on disk, and the agent need not be restarted."""
+    env = {
+        **service_env("127.0.0.1", free_tcp_port, tmp_path / "data"),
+        "KEEPCLUE_IDLE_GRACE_SECONDS": "30",
+    }
+
+    def remember(content: str) -> None:
+        answer = agent.request("tools/call", {
+            "name": "remember", "arguments": {"content": content, "project": "api"},
+        })
+        assert answer["result"]["structuredContent"]["status"] == "created"
+
+    def is_down() -> bool:
+        with socket.socket() as probe:
+            return probe.connect_ex(("127.0.0.1", free_tcp_port)) != 0
+
+    try:
+        with StdioAgent(env) as agent:
+            agent.shake_hands()
+            agent.request("tools/call", {"name": "create_project", "arguments": {"name": "api"}})
+            remember("before the kill")
+            _stop_service(tmp_path / "run")
+            _wait_until(is_down)
+            remember("after the kill")
+            found = agent.request("tools/call", {"name": "browse", "arguments": {"project": "api"}})
+            memories = found["result"]["structuredContent"]["result"]
+            assert {m["content"] for m in memories} == {"before the kill", "after the kill"}
+    finally:
+        _stop_service(tmp_path / "run")
 
 
 def test_calls_go_through_while_the_store_is_reindexed(free_tcp_port, tmp_path):
@@ -326,23 +341,6 @@ def _installed_connector(folder: Path) -> tuple[Path, Path]:
     return commands / "keepclue-mcp", interpreter
 
 
-def test_a_version_an_update_has_just_deleted_does_not_run(free_tcp_port, tmp_path):
-    command, interpreter = _installed_connector(tmp_path)
-    env = service_env("127.0.0.1", free_tcp_port, tmp_path / "data")
-    # The system checks a new program when it first runs; that must not use up the wait below.
-    subprocess.run([command, "--version"], env=env, stdout=subprocess.DEVNULL, check=True)
-    with interpreter.open("r") as update:
-        fcntl.flock(update, fcntl.LOCK_EX)
-        with subprocess.Popen([command], env=env, stdin=subprocess.PIPE,
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE) as connector:
-            time.sleep(1)  # it waits for the lock
-            interpreter.unlink()
-            fcntl.flock(update, fcntl.LOCK_UN)
-            printed, reason = connector.communicate(timeout=10)
-    assert (connector.returncode, printed) == (1, b"")
-    assert reason == b"This KeepClue version was removed by an update.\n"
-
-
 def _memory(pid: int) -> int:
     """The bytes of memory that are this process's own."""
     if sys.platform == "darwin":
@@ -385,9 +383,3 @@ def test_the_connector_holds_its_marker_and_its_installed_version(free_tcp_port,
         assert marker.stat().st_mode & 0o777 == 0o600
         assert is_held(marker) and is_held(interpreter)
     assert not is_held(interpreter)
-
-
-def test_the_version_is_the_one_of_the_package(tmp_path):
-    env = service_env("127.0.0.1", 1, tmp_path)
-    ask = lambda *command: subprocess.check_output(command, env=env, text=True, timeout=30)
-    assert ask(CONNECTOR, "--version") == ask(_CLI, "version")

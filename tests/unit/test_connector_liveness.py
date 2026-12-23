@@ -3,7 +3,7 @@
 The cross-process / crash cases (a held marker reads as live; a SIGKILLed
 connector frees it) are covered at the real boundary in
 tests/integration/test_idle_exit.py — flock liveness only has meaning across
-processes. Here we pin the deterministic bits: an empty dir is zero, and a marker
+processes. Here we pin the deterministic bits: a missing dir is zero, and a marker
 with no holder (a dead connector) is counted as gone *and swept*.
 """
 import errno
@@ -15,12 +15,6 @@ from keepclue.adapters.mcp.connector_liveness import ConnectorLiveness
 
 def test_missing_dir_is_zero(tmp_path):
     assert ConnectorLiveness(tmp_path / "connectors").live_count() == 0
-
-
-def test_empty_dir_is_zero(tmp_path):
-    connectors = tmp_path / "connectors"
-    connectors.mkdir()
-    assert ConnectorLiveness(connectors).live_count() == 0
 
 
 def test_stale_marker_is_not_live_and_gets_swept(tmp_path):

@@ -1,4 +1,5 @@
 """stop_service — terminate the shared on-demand service by its pidfile."""
+import fcntl
 import os
 import shlex
 import subprocess
@@ -24,6 +25,17 @@ def _alive(pid: int) -> bool:
     except ProcessLookupError:
         return False
     return True
+
+
+def _is_locked(path) -> bool:
+    if not path.exists():
+        return False
+    with path.open() as file:
+        try:
+            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+        return False
 
 
 def _spawn_detached_dummy(pid_file, *, ignore_sigterm: bool = False) -> int:
@@ -74,17 +86,14 @@ def test_a_start_waits_for_the_stop_and_keeps_its_own_pidfile(tmp_path, monkeypa
 
     stopping = threading.Thread(target=stop_service, args=(config,), kwargs={"timeout": 1.0})
     stopping.start()
-    time.sleep(0.3)  # let the stop begin
+    while not _is_locked(run_dir(config) / "service.lock"):
+        assert stopping.is_alive()
+        time.sleep(0.01)
     with service_lock(run_dir(config)):  # what a start does before it spawns
         assert not _alive(old) and not pid_file.exists()
         pid_file.write_text("4242")
     stopping.join(timeout=5)
     assert pid_file.read_text() == "4242"
-
-
-def test_no_pidfile_is_a_noop(tmp_path, monkeypatch):
-    config = _config(tmp_path, monkeypatch)
-    assert stop_service(config) is False
 
 
 def test_stale_pidfile_is_cleared(tmp_path, monkeypatch):

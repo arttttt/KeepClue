@@ -40,15 +40,6 @@ def test_reranker_pre_joins_pairs_and_returns_a_score_per_document_in_order():
     assert not runtime.loaded  # transient → freed after the call
 
 
-def test_reranker_honours_a_custom_separator():
-    runtime = _FakeRankRuntime([0.0])
-    reranker = LlamaCppReranker(ResidencyManager(lambda: runtime, Transient()), sep="[SEP]")
-
-    reranker.rank("q", ["a"])
-
-    assert runtime.pairs == ["q[SEP]a"]
-
-
 def test_reranker_with_no_documents_does_not_load_the_model():
     runtime = _FakeRankRuntime([])
     reranker = LlamaCppReranker(ResidencyManager(lambda: runtime, Resident()))

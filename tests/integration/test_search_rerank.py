@@ -74,6 +74,22 @@ def test_reranks_and_reorders_an_ambiguous_result(tmp_path):
     assert results[0].id == fused[-1].id  # last fuser candidate is now first
 
 
+def test_a_reranked_page_is_no_longer_than_asked_for(tmp_path):
+    """The reranker is given more candidates than the page holds; the rest must not leak."""
+    embedder = HashEmbedder()
+    notes = [Memory.create(f"note {i}", type="decision", project="api") for i in range(5)]
+    repo = _repo_with(tmp_path, embedder, *notes)
+    reranker = _RecordingReranker()
+    pipeline = build_search_pipeline(
+        repo, embedder, Fuser(), reranker=reranker, policy=RerankPolicy(dense_top1_floor=1.0)
+    )
+
+    results = pipeline.run(_request("notes", limit=2))
+
+    assert len(reranker.calls[0][1]) == 5
+    assert len(results) == 2
+
+
 def test_confident_result_is_not_reranked(tmp_path):
     embedder = HashEmbedder()
     exact = Memory.create("redis cache eviction policy", type="decision", project="api")

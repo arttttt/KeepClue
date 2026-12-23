@@ -1,4 +1,4 @@
-"""Errors raised while assembling or running a consolidation pipeline."""
+"""Errors raised while assembling or running a pipeline."""
 
 
 class PipelineError(Exception):

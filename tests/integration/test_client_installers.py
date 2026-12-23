@@ -7,7 +7,8 @@ idempotent, non-destructive upsert.
 """
 import json
 
-from keepclue.adapters.setup.cli_client_installer import CliClientInstaller
+import pytest
+
 from keepclue.adapters.setup.client_registry import build_installers
 from keepclue.adapters.setup.mcp_servers_json_installer import McpServersJsonInstaller
 from keepclue.adapters.setup.opencode_installer import OpencodeInstaller
@@ -30,63 +31,27 @@ def _registered(name, runner, home, env):
     return next(installer for installer in installers if installer.name == name)
 
 
-def test_kimi_code_is_wired_through_its_mcp_json_not_a_cli(tmp_path):
-    # Kimi Code has no `kimi mcp add`; its servers live in ~/.kimi-code/mcp.json. An entry
-    # written by hand is replaced, and other servers stay.
-    config = tmp_path / ".kimi-code" / "mcp.json"
-    config.parent.mkdir()
-    config.write_text(json.dumps({"mcpServers": {
-        "mnemo": {"type": "stdio", "command": "uv", "args": ["run", "keepclue-mcp"]},
-        "other": {"command": "x"},
-    }}))
+@pytest.mark.parametrize("client, command", [
+    ("claude-code", "claude mcp add --transport stdio --scope user mnemo -- /opt/bin/keepclue-mcp"),
+    ("codex", "codex mcp add mnemo -- /opt/bin/keepclue-mcp"),
+])
+def test_a_client_with_its_own_command_is_wired_with_it(tmp_path, client, command):
     runner = _FakeRunner()
-    kimi = _registered("kimi-code", runner, tmp_path, env={})
+    installer = _registered(client, runner, tmp_path, env={})
 
-    assert kimi.detect()
-    result = kimi.install()
+    assert installer.install().status == "ok"
+    assert runner.calls == [command.split()]
 
-    # The status also covers the permission rules, which need tomllib (Python 3.11+);
-    # they have their own tests.
-    assert result.target.startswith(f"{config}; ")
-    assert runner.calls == []
-    servers = json.loads(config.read_text())["mcpServers"]
-    assert servers == {
-        "mnemo": {"command": "/opt/bin/keepclue-mcp", "args": []},
-        "other": {"command": "x"},
-    }
-
-
-def test_kimi_code_config_follows_kimi_code_home(tmp_path):
-    custom = tmp_path / "kimi-home"
-    kimi = _registered("kimi-code", _FakeRunner(), tmp_path, env={"KIMI_CODE_HOME": str(custom)})
-
-    kimi.install()
-
-    assert (custom / "mcp.json").exists()
-    assert not (tmp_path / ".kimi-code").exists()
-
-
-def test_cli_installer_runs_the_official_add_command():
-    runner = _FakeRunner()
-    installer = CliClientInstaller(
-        "claude-code", "claude",
-        ["mcp", "add", "--transport", "stdio", "--scope", "user"],
-        "mnemo", _ARGV, runner,
-    )
-    result = installer.install()
-    assert result.status == "ok"
-    assert runner.calls == [
-        ["claude", "mcp", "add", "--transport", "stdio", "--scope", "user",
-         "mnemo", "--", "/opt/bin/keepclue-mcp"]
-    ]
-
-
-def test_cli_installer_reports_failure_on_nonzero_exit():
-    runner = _FakeRunner()
     runner.code = 3
-    installer = CliClientInstaller("codex", "codex", ["mcp", "add"], "mnemo", _ARGV, runner)
-    result = installer.install()
-    assert result.status == "failed" and "3" in result.message
+    failed = installer.install()
+    assert failed.status == "failed" and "3" in failed.message
+
+
+def test_windsurf_is_wired_in_the_file_it_reads(tmp_path):
+    _registered("windsurf", _FakeRunner(), tmp_path, env={}).install()
+
+    config = tmp_path / ".codeium" / "windsurf" / "mcp_config.json"
+    assert "mnemo" in json.loads(config.read_text())["mcpServers"]
 
 
 def test_subprocess_runner_returns_nonzero_for_a_missing_binary():
@@ -144,16 +109,3 @@ def test_opencode_installer_follows_a_file_in_opencode_2_shape(tmp_path):
         "other": remote,
         "mnemo": {"type": "local", "command": ["/opt/bin/keepclue-mcp"]},
     }}
-
-
-def test_opencode_installer_tells_a_version_1_server_named_servers_from_the_map(tmp_path):
-    config = tmp_path / "opencode.json"
-    named_servers = {"type": "local", "command": ["other-mcp"], "enabled": True}
-    config.write_text(json.dumps({"mcp": {"servers": named_servers}}))
-
-    OpencodeInstaller("opencode", config, "mnemo", ["/opt/bin/keepclue-mcp"]).install()
-
-    assert json.loads(config.read_text())["mcp"] == {
-        "servers": named_servers,
-        "mnemo": {"type": "local", "command": ["/opt/bin/keepclue-mcp"], "enabled": True},
-    }

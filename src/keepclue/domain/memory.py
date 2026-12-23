@@ -64,8 +64,3 @@ class Memory:
             created_at=stamp,
             updated_at=stamp,
         )
-
-    def mark_superseded(self) -> None:
-        """Mark this record as replaced by a newer one (kept for history)."""
-        self.status = "superseded"
-        self.updated_at = now()

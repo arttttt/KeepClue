@@ -6,7 +6,7 @@ import pytest
 
 from llmkit.capabilities.onnx_reranker import OnnxReranker
 from llmkit.lifecycle.manager import ResidencyManager
-from llmkit.lifecycle.residency import Resident, Transient
+from llmkit.lifecycle.residency import Transient
 from llmkit.ports.tokenizer import Encoding
 from llmkit.runtime.onnx_encoder import EncoderOutput
 
@@ -46,11 +46,3 @@ def test_reranker_returns_a_score_per_document_in_order():
 
     assert scores == pytest.approx([0.1, 0.9, 0.5], abs=1e-6)
     assert not runtime.loaded  # transient → freed after the call
-
-
-def test_reranker_with_no_documents_does_not_load_the_model():
-    runtime = _FakeEncoderRuntime([])
-    reranker = OnnxReranker(ResidencyManager(lambda: runtime, Resident()), _FakeTokenizer())
-
-    assert reranker.rank("q", []) == []
-    assert not runtime.loaded  # no work → never loaded

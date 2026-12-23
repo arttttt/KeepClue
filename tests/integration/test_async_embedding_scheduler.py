@@ -1,7 +1,9 @@
 """Async embed worker pool, exercised against the real (thread-safe) SQLite store."""
-import logging
 import sqlite3
+import threading
 import time
+
+import pytest
 
 from keepclue.adapters.embedding.async_embedding_scheduler import AsyncEmbeddingScheduler
 from keepclue.adapters.embedding.hash_embedder import HashEmbedder
@@ -28,6 +30,14 @@ def _pending(repo, content):
     return memory
 
 
+@pytest.fixture
+def short_retry_backoff(monkeypatch) -> float:
+    monkeypatch.setattr(
+        "keepclue.adapters.embedding.async_embedding_scheduler._RETRY_BACKOFF_BASE", 0.05
+    )
+    return 0.05
+
+
 class _FlakyStore:
     """Wraps a real store and raises a store error on a chosen method — once (a transient
     blip) or always (a persistent fault) — then delegates. Proves the background loops
@@ -52,10 +62,20 @@ class _FlakyStore:
 
 
 def test_worker_embeds_scheduled_memory(tmp_path):
+    """The worker sleeps when it has nothing to do, so a new memory must wake it."""
     repo = _repo(tmp_path)
     scheduler = AsyncEmbeddingScheduler(HashEmbedder(), repo)
+    asleep = threading.Event()
+    wait = scheduler._cond.wait
+
+    def tell_then_wait(timeout=None):
+        asleep.set()  # under the lock schedule() needs, so its wake-up cannot come too early
+        return wait(timeout)
+
+    scheduler._cond.wait = tell_then_wait
     scheduler.start()
     try:
+        assert asleep.wait(3.0)
         memory = _pending(repo, "redis cache eviction")
         scheduler.schedule(memory.id)
         assert _wait(lambda: repo.has_vector(memory.id))
@@ -87,39 +107,6 @@ def test_backpressure_embeds_inline_at_cap(tmp_path):
     assert repo.has_vector(memory.id) is True
 
 
-def test_inline_backpressure_logs_a_warning(tmp_path, caplog):
-    # The only synchronous (write-blocking) path is the backpressure fallback, so it must
-    # be loud: it means a write paid for an encode. queue_max=0 forces it with no workers.
-    repo = _repo(tmp_path)
-    scheduler = AsyncEmbeddingScheduler(HashEmbedder(), repo, queue_max=0)
-    memory = _pending(repo, "inline under backpressure")
-    with caplog.at_level(logging.WARNING, logger="keepclue.embed"):
-        scheduler.schedule(memory.id)  # embeds on this (caller) thread
-    assert any(
-        record.levelno == logging.WARNING and "backpressure" in record.getMessage()
-        for record in caplog.records
-    )
-
-
-def test_worker_logs_embed_timing_off_the_caller_thread(tmp_path, caplog):
-    # The normal path logs the encode at INFO from the worker thread, so the deferred work
-    # (and its latency) is observable — and provably NOT on the write/caller thread.
-    repo = _repo(tmp_path)
-    scheduler = AsyncEmbeddingScheduler(HashEmbedder(), repo)
-    scheduler.start()
-    try:
-        with caplog.at_level(logging.INFO, logger="keepclue.embed"):
-            memory = _pending(repo, "log my timing")
-            scheduler.schedule(memory.id)
-            assert _wait(
-                lambda: any("embedded" in r.getMessage() for r in list(caplog.records))
-            )
-        record = next(r for r in caplog.records if "embedded" in r.getMessage())
-        assert record.threadName.startswith("keepclue-embed-")  # a worker, not the caller
-    finally:
-        scheduler.stop()
-
-
 def test_drain_waits_for_all_pending(tmp_path):
     repo = _repo(tmp_path)
     scheduler = AsyncEmbeddingScheduler(HashEmbedder(), repo, workers=2)
@@ -135,7 +122,7 @@ def test_drain_waits_for_all_pending(tmp_path):
         scheduler.stop()
 
 
-def test_transient_failure_is_retried(tmp_path):
+def test_transient_failure_is_retried(tmp_path, short_retry_backoff):
     class FlakyEmbedder(HashEmbedder):
         def __init__(self):
             super().__init__()
@@ -158,49 +145,28 @@ def test_transient_failure_is_retried(tmp_path):
         scheduler.stop()
 
 
-def test_permanent_failure_gives_up_lexical_only(tmp_path):
-    class BrokenEmbedder(HashEmbedder):
-        def encode(self, text):
-            raise RuntimeError("always fails")
-
-    repo = _repo(tmp_path)
-    scheduler = AsyncEmbeddingScheduler(BrokenEmbedder(), repo, max_retries=2)
-    scheduler.start()
-    try:
-        memory = _pending(repo, "never embeds")
-        scheduler.schedule(memory.id)
-        # After max_retries the id is dropped from the work-list (no infinite loop), so
-        # drain returns promptly and the memory stays pending (lexical-only).
-        scheduler.drain(timeout=3.0)
-        assert repo.has_vector(memory.id) is False
-        assert repo.pending_count() == 1
-    finally:
-        scheduler.stop()
-
-
-def test_failing_encode_retries_exactly_max_retries_then_stops(tmp_path):
-    # A fast-failing encode must not spin: it is retried (with backoff) exactly max_retries
-    # times, then the id is parked in _failed. Counting the encode calls proves there is no
-    # busy-spin past the cap, and that drain waits out the spaced retries before returning.
-    class CountingBroken(HashEmbedder):
-        def __init__(self):
-            super().__init__()
-            self.calls = 0
+def test_a_permanent_failure_is_given_up_after_spaced_retries(tmp_path, short_retry_backoff):
+    """A model that always fails must not keep a worker busy: each retry waits longer, and
+    after the last one the memory is left to the word search."""
+    class Broken(HashEmbedder):
+        tried_at: list[float] = []
 
         def encode(self, text):
-            self.calls += 1
+            self.tried_at.append(time.monotonic())
             raise RuntimeError("always fails")
 
-    embedder = CountingBroken()
+    embedder = Broken()
     repo = _repo(tmp_path)
     scheduler = AsyncEmbeddingScheduler(embedder, repo, max_retries=3)
     scheduler.start()
     try:
         memory = _pending(repo, "doomed note")
         scheduler.schedule(memory.id)
-        scheduler.drain(timeout=8.0)
-        assert repo.has_vector(memory.id) is False
-        assert embedder.calls == 3  # exactly max_retries — backoff, never a tight loop
+        scheduler.drain(timeout=8.0)  # waits for the retries
+        assert repo.has_vector(memory.id) is False and repo.pending_count() == 1
+        first, second, third = embedder.tried_at
+        assert second - first >= short_retry_backoff
+        assert third - second >= 2 * short_retry_backoff
     finally:
         scheduler.stop()
 

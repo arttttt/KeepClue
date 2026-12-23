@@ -29,9 +29,6 @@ class PipelineContext:
             raise PipelineError(f"slot '{slot.name}' was not produced")
         return cast(T, self._data[slot.name])
 
-    def has(self, slot: Slot[T]) -> bool:
-        return slot.name in self._data
-
     def set(self, slot: Slot[T], value: T) -> "PipelineContext":
         return PipelineContext({**self._data, slot.name: value})
 

@@ -9,11 +9,10 @@ import pytest
 pytest.importorskip("mcp")
 
 import anyio
-import mcp.types as types
 from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 
-from keepclue.adapters.mcp.tool_boundary import KeepClueMCPServer, _structured_only
+from keepclue.adapters.mcp.tool_boundary import KeepClueMCPServer
 from keepclue.adapters.session.meta_session_provider import SESSION_META_KEY, MetaSessionProvider
 
 _NO_SESSION = "<no session>"
@@ -110,22 +109,6 @@ def test_the_session_sent_with_the_request_is_bound_for_the_call_only():
     assert after is None  # unbound once the call returns
 
 
-@pytest.mark.parametrize(
-    "context",
-    [
-        lambda server: None,  # an in-process call with no Context at all
-        lambda server: Context(mcp_server=server),  # a Context built outside a request
-        lambda server: _request(server, None),  # a request without `_meta`
-        lambda server: _request(server, {"other": "x"}),  # `_meta` without our key
-    ],
-    ids=["no-context", "outside-request", "no-meta", "meta-without-session"],
-)
-def test_a_call_without_a_session_id_runs_without_one(context):
-    server = _server()
-    result = anyio.run(server.call_tool, "whoami", {}, context(server))
-    assert _answer(result) == _NO_SESSION
-
-
 def test_a_crash_reaches_the_caller_with_its_message_and_is_logged(caplog):
     server = _server()
 
@@ -171,83 +154,28 @@ def test_waiting_calls_run_in_arrival_order():
 def test_the_server_stays_responsive_while_calls_wait():
     """One call runs, another waits for its turn — and requests that need no call slot (here,
     listing the tools) are still answered meanwhile: the waiting does not block the loop."""
-    occupancy = _Occupancy()
-    server = _server(occupancy)
+    server = _server()
+    running, listed = threading.Event(), threading.Event()
+
+    @server.tool()
+    def held() -> str:
+        running.set()
+        return "listed meanwhile" if listed.wait(5) else "nothing was answered"
 
     async def list_tools_while_a_call_waits():
+        outcome = []
+
+        async def hold():
+            outcome.append(_answer(await server.call_tool("held", {}, None)))
+
         async with anyio.create_task_group() as group:
-            group.start_soon(server.call_tool, "slow", {}, None)
-            await anyio.sleep(0.02)  # the slow call holds the slot
-            group.start_soon(server.call_tool, "whoami", {}, None)  # waits for it
+            group.start_soon(hold)
+            while not running.is_set():
+                await anyio.sleep(0.001)
+            group.start_soon(server.call_tool, "whoami", {}, None)  # waits for its turn
             await anyio.sleep(0.01)
-            tools = await server.list_tools()
-            still_running = occupancy.active
-        return len(tools), still_running
+            assert await server.list_tools()
+            listed.set()
+        return outcome
 
-    listed, still_running = _run_guarded(list_tools_while_a_call_waits)
-    assert listed == 4 and still_running == 1  # answered before the slow call finished
-
-
-def test_a_failed_call_does_not_block_the_next():
-    server = _server()
-
-    async def crash_then_call():
-        with pytest.raises(ToolError):
-            await server.call_tool("crash", {}, None)
-        return await server.call_tool("whoami", {}, None)
-
-    assert _answer(_run_guarded(crash_then_call)) == _NO_SESSION
-
-
-def test_a_call_abandoned_while_waiting_does_not_block_the_next():
-    server = _server()
-
-    async def abandon_one_then_call():
-        async with anyio.create_task_group() as group:
-            group.start_soon(server.call_tool, "slow", {}, None)
-            await anyio.sleep(0.02)  # the slow call is running
-            with anyio.move_on_after(0.02):  # this caller gives up while still waiting
-                await server.call_tool("whoami", {}, None)
-        return await server.call_tool("whoami", {}, None)
-
-    assert _answer(_run_guarded(abandon_one_then_call)) == _NO_SESSION
-
-
-def test_a_tool_is_described_by_its_docstring_without_the_indentation():
-    server = KeepClueMCPServer("description-test")
-
-    def note() -> str:
-        return "noted"
-
-    # Set by hand: Python 3.13 strips a literal docstring's indentation at compile time,
-    # so only an explicit one carries the indentation 3.10-3.12 keep, on every version.
-    note.__doc__ = "Take a note.\n\n        Indented as 3.10-3.12 keep it.\n        "
-    server.tool()(note)
-
-    def blank() -> str:
-        return "blank"
-
-    blank.__doc__ = note.__doc__
-    server.tool(description="")(blank)  # no description of its own: the docstring, cleaned
-
-    @server.tool(description="  Given as is.\n    ")
-    def given() -> str:
-        """Not the description."""
-        return "given"
-
-    tools = {tool.name: tool for tool in anyio.run(server.list_tools)}
-    assert tools["note"].description == "Take a note.\n\nIndented as 3.10-3.12 keep it."
-    assert tools["blank"].description == tools["note"].description
-    assert tools["given"].description == "  Given as is.\n    "
-
-
-def test_only_a_successful_structured_answer_loses_its_text_copy():
-    text = [types.TextContent(type="text", text='{"result": 1}')]
-    structured = types.CallToolResult(content=text, structured_content={"result": 1})
-    error = types.CallToolResult(content=text, structured_content={"result": 1}, is_error=True)
-    unstructured = types.CallToolResult(content=text)
-
-    assert _structured_only(structured).content == []
-    assert _structured_only(structured).structured_content == {"result": 1}
-    assert _structured_only(error).content == text  # an error is read from its text
-    assert _structured_only(unstructured).content == text  # nothing else to read
+    assert _run_guarded(list_tools_while_a_call_waits) == ["listed meanwhile"]

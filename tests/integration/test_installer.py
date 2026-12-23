@@ -3,7 +3,6 @@ import hashlib
 import json
 import os
 import platform
-import select
 import shutil
 import subprocess
 import tarfile
@@ -85,7 +84,8 @@ def test_install_and_update_release_without_project_or_system_python(tmp_path, i
     active = (root / "current").resolve()
     assert active.name == version
     runtime = active / "python/bin/python3.13"
-    run(runtime, "-I", "-c", "import llama_cpp, onnxruntime, sqlite_vec, keepclue.adapters.mcp.service")
+    run(runtime, "-I", "-c", "import huggingface_hub, llama_cpp, numpy, onnxruntime, sqlite_vec,"
+                             " tokenizers, keepclue.adapters.mcp.service")
     assert run("keepclue-mcp", "--version") == version
     for command in ("keepclue-mcp", "mnemo-mcp"):
         with StdioAgent(install_env, command=str(prefix / "bin" / command), cwd=tmp_path) as agent:
@@ -138,20 +138,29 @@ def test_install_and_update_release_without_project_or_system_python(tmp_path, i
     assert json.loads(result)["content"] == "Keep this"
 
 
-# The 2026.12.18 updater carries its own shell script and expects the old archive layout.
-# Pin the released bytes independently of the server that supplies the test fixture.
+# Pin the released bytes independently of the server that supplies the archives.
 PREVIOUS = {
-    "macos-arm64": "6554a76fdd75e224ffc8c1b06bf9778e8cfa64a9e3c0db87bfb1717aaa639352",
-    "linux-arm64": "97658c390ff0278d1058f5a5048993ab195579c389eeca8870dd88640a1d947b",
-    "linux-x86_64": "ad88d7d931a11c959210f02dba759ab11b4e0dac451244b7d945385f7c53f04d",
+    # Before the rename. Its updater carries its own shell script and expects the old layout.
+    "2026.12.18": {
+        "macos-arm64": "6554a76fdd75e224ffc8c1b06bf9778e8cfa64a9e3c0db87bfb1717aaa639352",
+        "linux-arm64": "97658c390ff0278d1058f5a5048993ab195579c389eeca8870dd88640a1d947b",
+        "linux-x86_64": "ad88d7d931a11c959210f02dba759ab11b4e0dac451244b7d945385f7c53f04d",
+    },
+    # Already KeepClue; the last one with the connector in Python.
+    "2026.12.19": {
+        "macos-arm64": "3e2e0d511ec29b0f5a2cb62a6e658e3e7e1c6b9f098931d8c334dc49e47e5a75",
+        "linux-arm64": "eb5094010f9303579418e725cc385029936b30a5354e1316d9427a368c49f937",
+        "linux-x86_64": "240440a376f01b009d0f59469fb12049df35a87585ffd7105241bc7b1de7438e",
+    },
 }
 
 
-@pytest.mark.skipif("TEST_PREVIOUS_ARCHIVE" not in os.environ, reason="needs release fixture")
-def test_upgrade_from_published_mnemo(tmp_path, install_env):
-    previous = Path(os.environ["TEST_PREVIOUS_ARCHIVE"]).resolve()
+@pytest.mark.skipif("TEST_PREVIOUS_ARCHIVES" not in os.environ, reason="needs released archives")
+@pytest.mark.parametrize("release", list(PREVIOUS))
+def test_update_from_a_published_release(tmp_path, install_env, release):
+    previous = Path(os.environ["TEST_PREVIOUS_ARCHIVES"]).resolve() / f"{release}.tar.gz"
     current = Path(os.environ["TEST_ARCHIVE"]).resolve()
-    digest = PREVIOUS[target(platform.system(), platform.machine())]
+    digest = PREVIOUS[release][target(platform.system(), platform.machine())]
     with previous.open("rb") as stream:
         assert hashlib.file_digest(stream, "sha256").hexdigest() == digest
     assets = tmp_path / "assets"
@@ -170,59 +179,41 @@ def test_upgrade_from_published_mnemo(tmp_path, install_env):
 
     with tarfile.open(previous) as archive:
         run("/bin/sh", stdin=archive.extractfile("mnemo/install.sh").read().decode())
-    assert run("mnemo", "version") == "2026.12.18"
+    assert run("mnemo", "version") == release
     run("mnemo", "create-project", "trial")
-    run("mnemo", "store", "before migration", "--project", "trial", "--topic-key", "test/key")
+    run("mnemo", "store", "before the update", "--project", "trial", "--topic-key", "test/key")
     query = ["get", "--project", "trial", "--topic-key", "test/key", "--json"]
     before = json.loads(run("mnemo", *query))
     legacy = home / ".mnemo"
     new = home / ".keepclue"
-    assert legacy.is_dir() and not new.exists()
+    renamed = release != "2026.12.18"
+    assert new.is_dir() if renamed else legacy.is_dir() and not new.exists()
     env["MNEMO_RELEASE_URL"] = current.parent.as_uri()
-    # Keep a real 2026.12.18 connector and its service alive across the directory exchange.
-    with subprocess.Popen(
-        ["mnemo-mcp"], cwd=tmp_path, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-        text=True,
-    ) as connector:
-        def send(**message):
-            connector.stdin.write(json.dumps({"jsonrpc": "2.0", **message}) + "\n")
-            connector.stdin.flush()
-            if "id" in message:
-                assert select.select([connector.stdout], [], [], 30)[0], "MCP reply timed out"
-                return json.loads(connector.stdout.readline())["result"]
-
-        try:
-            send(id=1, method="initialize", params={
-                "protocolVersion": "2025-11-25", "capabilities": {},
-                "clientInfo": {"name": "upgrade-test", "version": "1"},
+    # Keep the release's own connector and service alive across the update.
+    with StdioAgent(env, command=str(home / ".local/bin/mnemo-mcp"), cwd=tmp_path) as running:
+        running.shake_hands()
+        pid = ((new if renamed else legacy) / "run/service.pid").read_text()
+        run("mnemo", "update", "--clean")
+        assert running.request("tools/list")["result"]["tools"]
+        # An agent that starts now gets the new connector, but still the old service.
+        with StdioAgent(env, command=str(home / ".local/bin/keepclue-mcp")) as agent:
+            assert agent.shake_hands()["serverInfo"]["version"] == os.environ["TEST_VERSION"]
+            assert agent.request("tools/list")["result"]["tools"]
+            found = agent.request("tools/call", {
+                "name": "get", "arguments": {"project": "trial", "topic_key": "test/key"},
             })
-            send(method="notifications/initialized")
-            pid = (legacy / "run/service.pid").read_text()
-            run("mnemo", "update", "--clean")
-            assert send(id=2, method="tools/list", params={})["tools"]
-            # An agent that starts now gets the new connector, but still the old service.
-            with StdioAgent(env, command=str(home / ".local/bin/keepclue-mcp")) as agent:
-                assert agent.shake_hands()["serverInfo"]["version"] == os.environ["TEST_VERSION"]
-                assert agent.request("tools/list")["result"]["tools"]
-                found = agent.request("tools/call", {
-                    "name": "get", "arguments": {"project": "trial", "topic_key": "test/key"},
-                })
-                assert found["result"]["structuredContent"]["content"] == "before migration"
-            assert (new / "run/service.pid").read_text() == pid
-        finally:
-            connector.stdin.close()
-            try:
-                connector.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                connector.kill()
+            assert found["result"]["structuredContent"]["content"] == "before the update"
+        assert (new / "run/service.pid").read_text() == pid
     deadline = time.monotonic() + 15
     while (new / "run/service.pid").exists():
         if time.monotonic() >= deadline:
-            pytest.fail("Legacy service did not exit after disconnect")
+            pytest.fail("The old service did not exit after disconnect")
         time.sleep(0.1)
-    assert legacy.is_symlink() and legacy.samefile(new)
     assert run("mnemo", "version") == run("keepclue", "version") == os.environ["TEST_VERSION"]
     assert json.loads(run("keepclue", *query)) == before
+    if renamed:
+        return
+    assert legacy.is_symlink() and legacy.samefile(new)
     assert len(list(home.glob(".keepclue-backup-*/memory.db"))) == 1
     # Even on the same release, check the legacy path before switching or cleaning.
     legacy.unlink()

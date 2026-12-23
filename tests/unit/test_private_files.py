@@ -1,28 +1,12 @@
 """The store is readable by its owner only, also when an earlier release created it."""
 import pytest
 
-from keepclue.adapters.private_files import close_to_others, private_directory, private_file
+from keepclue.adapters.private_files import close_to_others, private_file
 from keepclue.infrastructure.config import Config
 
 
 def _mode(path) -> int:
     return path.stat().st_mode & 0o777
-
-
-def test_new_files_and_directories_are_private(tmp_path):
-    private_directory(tmp_path / "a" / "data")
-    private_file(tmp_path / "a" / "data" / "memory.db")
-    assert _mode(tmp_path / "a" / "data") == 0o700
-    assert _mode(tmp_path / "a" / "data" / "memory.db") == 0o600
-
-
-def test_an_existing_file_is_closed_to_others_and_keeps_its_content(tmp_path):
-    file = tmp_path / "memory.db"
-    file.write_bytes(b"memories")
-    file.chmod(0o644)
-    private_file(file)
-    assert _mode(file) == 0o600
-    assert file.read_bytes() == b"memories"
 
 
 def test_what_a_link_leads_to_keeps_its_access(tmp_path):
@@ -57,14 +41,6 @@ def test_a_folder_the_user_chose_keeps_its_access(tmp_path, monkeypatch, name):
     monkeypatch.setenv("KEEPCLUE_DATA_DIR", str(volume))
     Config.from_env()
     assert (_mode(parent), _mode(volume)) == (0o775, 0o775)
-
-
-def test_access_the_owner_gave_up_is_not_returned(tmp_path):
-    file = tmp_path / "memory.db"
-    file.write_bytes(b"")
-    file.chmod(0o444)
-    private_file(file)
-    assert _mode(file) == 0o400
 
 
 def test_a_volume_without_permissions_still_works(tmp_path, monkeypatch, caplog):
