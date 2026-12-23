@@ -81,14 +81,22 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked --extra dev
 
+      # After the sync, which would remove the program. The runners come with Rust.
+      - name: Test and build the connector
+        shell: bash
+        run: |
+          cargo test --locked --manifest-path connector/Cargo.toml
+          ./dev.sh connector
+          if [ "$RUNNER_OS" = macOS ]; then codesign --verify .venv/bin/keepclue-mcp; fi
+
       # The whole suite runs on Linux x86_64. The other platforms repeat only what depends on
-      # the system: processes, signals and file locks. The default pytest options deselect the
-      # heavy tests that download model weights.
+      # the system: processes, signals, file locks and memory. The default pytest options
+      # deselect the heavy tests that download model weights.
       - name: Run tests
         shell: bash # runs with -o pipefail, so pytest's exit status survives the tee
         env:
           COLUMNS: "250" # keep pytest's one-line failure summaries from being cut short
-          TESTS: ${{ endsWith(matrix.target, 'arm64') && 'tests/integration/test_idle_exit.py tests/integration/test_launcher.py tests/integration/test_service_control.py' || '' }}
+          TESTS: ${{ endsWith(matrix.target, 'arm64') && 'tests/integration/test_connector_failures.py tests/integration/test_idle_exit.py tests/integration/test_launcher.py tests/integration/test_service_control.py' || '' }}
         run: |
           # shellcheck disable=SC2086 # a list of files, or nothing for the whole suite
           uv run --locked --extra dev pytest $TESTS 2>&1 | tee pytest.log

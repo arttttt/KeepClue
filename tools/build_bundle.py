@@ -1,10 +1,13 @@
 """Bundle a uv-managed interpreter and a locked, non-editable KeepClue installation."""
 
 import io
+import json
 import platform
+import subprocess
 import sys
 import sysconfig
 import tarfile
+from collections.abc import Iterator
 from importlib.metadata import distribution
 from pathlib import Path
 
@@ -12,6 +15,7 @@ from tools import glibc
 
 
 ROOT = Path(__file__).resolve().parents[1]
+CONNECTOR = ROOT / "connector/target/release/keepclue-mcp"
 
 
 def target(system: str, machine: str) -> str:
@@ -33,6 +37,16 @@ def include_file(info: tarfile.TarInfo) -> tarfile.TarInfo | None:
     return info
 
 
+def connector_licenses() -> Iterator[Path]:
+    """The licence texts of the libraries compiled into the connector."""
+    metadata = subprocess.check_output(
+        ["cargo", "metadata", "--locked", "--format-version=1"], cwd=ROOT / "connector"
+    )
+    for package in json.loads(metadata)["packages"]:
+        if package["source"]:  # a library, not the connector itself
+            yield from sorted(Path(package["manifest_path"]).parent.glob("LICENSE*"))
+
+
 def build() -> None:
     runtime = Path(sys.base_prefix)
     packages = Path(sysconfig.get_path("purelib"))
@@ -40,6 +54,8 @@ def build() -> None:
         raise SystemExit("Build in a uv-managed Python 3.13 virtual environment")
     if not (packages / "keepclue/adapters/cli/app.py").is_file():
         raise SystemExit("Run uv sync --locked --no-editable before packaging")
+    if not CONNECTOR.is_file():
+        raise SystemExit("Run ./dev.sh connector before packaging")
 
     name = target(platform.system(), platform.machine())
     # The archive and its top folder keep the old name: installed updaters look for it.
@@ -65,11 +81,19 @@ def build() -> None:
         for entry in distribution("keepclue").entry_points:
             if entry.group == "console_scripts":
                 add(ROOT / "tools/bundle/launch.sh", Path("bin") / entry.name)
+        add(CONNECTOR, Path("bin/keepclue-mcp"))
+        # TODO(KeepClue): remove the legacy name after two transition releases.
+        legacy = tarfile.TarInfo("mnemo/bin/mnemo-mcp")
+        legacy.type = tarfile.SYMTYPE
+        legacy.linkname = "keepclue-mcp"
+        archive.addfile(legacy)
+        for text in connector_licenses():
+            add(text, Path("licenses") / text.parent.name / text.name)
         if platform.system() == "Linux":  # the installer refuses an older system
-            text = glibc.as_text(glibc.minimum([runtime, packages])).encode()
+            needed = glibc.as_text(glibc.minimum([runtime, packages, CONNECTOR])).encode()
             info = tarfile.TarInfo("mnemo/glibc")
-            info.size = len(text)
-            archive.addfile(info, io.BytesIO(text))
+            info.size = len(needed)
+            archive.addfile(info, io.BytesIO(needed))
     print(output)
 
 

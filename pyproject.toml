@@ -7,7 +7,7 @@ license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = [
-    "mcp>=2.3.0,<3",           # MCP server, stdio proxy and client (MCPServer API)
+    "mcp>=2.3.0,<3",           # the service's MCP server (MCPServer API)
     "pydantic>=2.12",          # tool-parameter schemas (Field) on the MCP surface
     "typing-extensions>=4.12", # TypedDict/NotRequired for MCP answers (pydantic needs them before 3.12)
     "anyio>=4.10",             # the MCP layer's event loop and its one-call-at-a-time slot
@@ -25,12 +25,11 @@ dev = ["pytest>=8.0"]
 
 [project.scripts]
 keepclue = "keepclue.adapters.cli.app:main"
-keepclue-mcp = "keepclue.adapters.mcp.proxy:main"
+# keepclue-mcp, the connector, is the Rust program in connector/ (see ./dev.sh connector).
 keepclue-service = "keepclue.adapters.mcp.service:main"
 keepclue-launcher = "keepclue.adapters.mcp.launcher_cli:main" # internal: run by the connector
 # TODO(KeepClue): remove legacy entry points after two transition releases.
 mnemo = "keepclue.adapters.cli.app:main"
-mnemo-mcp = "keepclue.adapters.mcp.proxy:main"
 mnemo-service = "keepclue.adapters.mcp.service:main"
 
 [build-system]

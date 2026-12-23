@@ -86,9 +86,14 @@ def test_install_and_update_release_without_project_or_system_python(tmp_path, i
     assert active.name == version
     runtime = active / "python/bin/python3.13"
     run(runtime, "-I", "-c", "import llama_cpp, onnxruntime, sqlite_vec, keepclue.adapters.mcp.service")
-    with StdioAgent(install_env, command=str(prefix / "bin/keepclue-mcp"), cwd=tmp_path) as agent:
-        assert agent.shake_hands()["serverInfo"] == {"name": "keepclue", "version": version}
-        assert agent.request("tools/list")["result"]["tools"]
+    assert run("keepclue-mcp", "--version") == version
+    for command in ("keepclue-mcp", "mnemo-mcp"):
+        with StdioAgent(install_env, command=str(prefix / "bin" / command), cwd=tmp_path) as agent:
+            assert agent.shake_hands()["serverInfo"] == {"name": "keepclue", "version": version}
+            # No update may delete its version, even before it has started the service.
+            with runtime.open("rb") as executable, pytest.raises(BlockingIOError):
+                fcntl.flock(executable, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            assert agent.request("tools/list")["result"]["tools"]
     # The detached service can outlive the connector. Wait for its lease to end
     # before testing the separate, controlled lock held across the update below.
     deadline = time.monotonic() + 15

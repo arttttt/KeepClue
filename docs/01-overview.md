@@ -2,7 +2,7 @@
 
 KeepClue keeps decisions, rules, progress and lessons across coding sessions. Agents on the
 same machine share a SQLite store and a local embedding model through MCP. The first
-connector starts the service. After the last connector exits, the service waits five
+request starts the service. After the last connector exits, the service waits five
 minutes by default and shuts down. Model weights are cached locally on first use.
 
 ## A project across two sessions

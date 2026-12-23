@@ -6,7 +6,7 @@ if [ -L "$program" ]; then
     program=$(readlink "$program")
 fi
 root=$(CDPATH='' cd -P "$(dirname "$program")/.." && pwd)
-# Keep the service spawned by the proxy on the same bundled dependencies.
+# Keep this process and the service it may start on the same bundled dependencies.
 unset PYTHONHOME PYTHONPATH
 export PYTHONNOUSERSITE=1
 PATH=$(dirname "$0"):$PATH

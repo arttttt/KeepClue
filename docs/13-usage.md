@@ -146,7 +146,8 @@ with neither, it reports the detected clients instead of prompting. Errors stay 
 in both modes — a clean message on stderr and a non-zero exit code.
 
 The default store, cached weights and runtime files live in separate directories under
-`~/.keepclue/`. The SQLite path can be overridden independently. Run experiments against
+`~/.keepclue/`. Only your own user can open the data and runtime folders and the store.
+The SQLite path can be overridden independently. Run experiments against
 an isolated snapshot and account for committed changes in the write-ahead log.
 
 ### Config (environment variables)
@@ -220,8 +221,8 @@ claude mcp add --scope user mnemo -- uv run --directory /ABS/PATH/to/mnemo keepc
 
 ## Development from source
 
-Install [uv](https://docs.astral.sh/uv/) and a C++ toolchain for
-`llama-cpp-python`. Development requires Python 3.10+ with loadable SQLite
+Install [uv](https://docs.astral.sh/uv/), [Rust](https://rustup.rs/) 1.89 or newer for the
+connector and a C++ toolchain for `llama-cpp-python`. Development requires Python 3.10+ with loadable SQLite
 extensions. The command below selects a compatible managed Python.
 
 Use a feature branch based on `main`. Source installs report `0.0.0.dev0`.
@@ -231,13 +232,14 @@ Release builds receive their version in a temporary checkout.
 git clone https://github.com/arttttt/mnemo.git
 cd mnemo
 uv sync --managed-python --python 3.13 --locked --extra dev
+./dev.sh connector
 source .venv/bin/activate
 keepclue version
 ```
 
 The optional `./dev.sh` helper provides a menu. `./dev.sh install` creates an
 editable environment. Pull changes separately, then run `./dev.sh update` to
-reinstall dependencies and stop the old service. Reconnect clients to load new code.
+reinstall dependencies, rebuild the connector and stop the old service. Reconnect clients to load new code.
 See [testing](12-testing.md) for targeted tests and the CI matrix.
 
 ## Publish a release

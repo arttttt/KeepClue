@@ -14,6 +14,13 @@ Concrete choices for v1, with the rationale and the alternatives considered.
 - Exposes the tools from [05-mcp-api.md](05-mcp-api.md).
 - Transport: **streamable‑http** for the shared service + a thin **stdio connector** (`keepclue-mcp`) per agent.
 
+## Connector: **Rust** (`connector/`)
+
+- **Why:** one copy runs for every agent, and a Python one takes 56–62 MB of memory each; this one takes about 4 MB.
+  Everything that exists once — the service, the CLI, the settings — stays in Python.
+- **Libraries:** `tokio` (one thread), `hyper` (HTTP/1 client), `serde`/`serde_json`. No MCP SDK: the connector passes
+  two methods on without looking into them and answers the few others itself. `unsafe` code is forbidden.
+
 ## Store (embedded): **SQLite + `sqlite-vec` + FTS5**
 
 KeepClue's core is a **mutable, evolving typed store** (in‑place updates, atomic supersede, point lookups, edges)
@@ -62,7 +69,7 @@ requests. Reranking is disabled by default. See [model choices](06-models.md).
 ## Dependency shortlist (Python)
 
 ```
-mcp                      # MCPServer + the stdio proxy (lowlevel Server + client)
+mcp                      # MCPServer
 sqlite-vec               # vector search inside SQLite (FTS5 is built in)
 onnxruntime + tokenizers
 llama-cpp-python         # shipped recall generator runtime (model stage can be disabled)

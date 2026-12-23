@@ -4,10 +4,10 @@ These are the MCP server instructions. Clients that load tools on demand (Claude
 Codex) show the model little more than tool names and this text up front, so it says
 WHEN to reach for KeepClue; how each tool works stays in that tool's own description.
 
-The per-agent proxy answers `initialize` itself, so it is the one that must send them
-(the service's own would never reach the agent); the service sends the same text to
-clients that connect to it directly. Kept free of the MCP SDK so the proxy can import
-it without loading anything heavy.
+The per-agent connector answers `initialize` itself, so it is the one that must send them
+(the service's own would never reach the agent); it gets them from `keepclue-launcher`.
+The service sends the same text to clients that connect to it directly. Kept free of the
+MCP SDK so the launcher can import it without loading anything heavy.
 """
 
 SERVER_NAME = "keepclue"

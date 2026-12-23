@@ -48,11 +48,16 @@ def verify(bundle: Path) -> str:
             KEEPCLUE_EMBEDDER="hash",
             KEEPCLUE_GENERATOR="off",
             KEEPCLUE_RERANKER="off",
-            KEEPCLUE_DATA_DIR=temporary,
+            # One level down: the runtime files go beside the data folder.
+            KEEPCLUE_DATA_DIR=str(Path(temporary) / "data"),
             KEEPCLUE_MODELS_DIR=str(Path(temporary) / "models"),
-            KEEPCLUE_SQLITE_PATH=str(Path(temporary) / "memory.db"),
+            KEEPCLUE_SQLITE_PATH=str(Path(temporary) / "data/memory.db"),
         )
         subprocess.run([cli, "stats"], env=env, stdout=subprocess.DEVNULL, check=True)
+        connector = [bundle / "bin/keepclue-mcp", "--version"]
+        reported = subprocess.check_output(connector, env=env, text=True).strip()
+        if reported != version:
+            raise SystemExit(f"Unexpected connector version: {reported!r}")
     return version
 
 

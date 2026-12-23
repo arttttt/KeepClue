@@ -6,7 +6,7 @@ as MCP `_meta`. The MCP server binds that id for the duration of the tool call
 (`bind_session`); this provider just reads the bound id — the service never invents
 one. The binding is a context variable, so it follows the call onto the worker
 thread that runs the tool. Liskov-substitutable behind SessionProvider; returns None
-when no id was supplied (e.g. a direct, non-proxy client).
+when no id was supplied (e.g. a client that connects directly).
 """
 from __future__ import annotations
 
