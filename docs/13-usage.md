@@ -66,23 +66,22 @@ In KeepDeck, update the global server command to the absolute path of
 `keepclue-mcp`. Avoid registering a second server in each agent. Already running
 processes continue on their original code until they restart.
 
-## Update and clean up
+## Update
 
 ```sh
 keepclue update
-keepclue update --clean
 ```
 
-Choose the second command to remove unused managed versions after a successful
-update. The same option works with `./install.sh --clean` and `curl ... | sh -s -- --clean`.
 The installer verifies SHA-256, tests the new build on temporary storage, then
 switches both sets of commands together through `~/.local/share/mnemo/current`.
-It leaves client configuration, the database and model caches in place.
+After that it removes the older versions nothing uses any more. It leaves client
+configuration, the database and model caches in place. To go back to an older
+version, install it from its release page.
 
 Old processes can finish using their original runtime. Close the connected MCP
 clients and let the old service exit after its idle grace period (five minutes
-by default). Reconnect to load the new version. Run `keepclue update --clean`
-again to remove versions that were still running during the first cleanup.
+by default). Reconnect to load the new version. A version that was still running
+during the update is removed by the next one.
 
 ## Migrate from a checkout
 

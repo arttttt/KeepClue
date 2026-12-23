@@ -68,13 +68,17 @@ def clean_versions(versions: Path, active: Path) -> None:
         marker = old / MARKER
         if not marker.is_file() or not re.fullmatch(r"[a-f0-9]{64}", marker.read_text().strip()):
             continue
-        with (old / "python/bin/python3.13").open("rb") as runtime:
-            try:
+        try:
+            with (old / "python/bin/python3.13").open("rb") as runtime:
                 fcntl.flock(runtime, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                print(f"Keeping KeepClue {old.name} while it is running.", file=sys.stderr)
-                continue
-            shutil.rmtree(old)
+                shutil.rmtree(old)
+        except BlockingIOError:
+            print(
+                f"KeepClue {old.name} is still running; the next update removes it.",
+                file=sys.stderr,
+            )
+        except OSError as error:  # the new version is already in use, so the update succeeded
+            print(f"Cannot remove KeepClue {old.name}: {error}", file=sys.stderr)
 
 
 def check_storage(root: Path, *, updating: bool) -> None:
@@ -97,7 +101,7 @@ def check_storage(root: Path, *, updating: bool) -> None:
     migrate_home(home, root)
 
 
-def activate(bundle: Path, digest: str, clean: bool) -> None:
+def activate(bundle: Path, digest: str) -> None:
     check_glibc(bundle)
     version = verify(bundle)
     root = bundle.parent.parent
@@ -149,8 +153,7 @@ def activate(bundle: Path, digest: str, clean: bool) -> None:
             for link in created:
                 link.unlink(missing_ok=True)
             raise
-        if clean:
-            clean_versions(versions, destination)
+        clean_versions(versions, destination)
 
     print(f"Installed KeepClue {version} in {bin_dir}")
     if not any(Path(path).resolve() == bin_dir for path in os.get_exec_path()):
@@ -159,4 +162,5 @@ def activate(bundle: Path, digest: str, clean: bool) -> None:
 
 
 if __name__ == "__main__":
-    activate(Path(__file__).resolve().parent, sys.argv[1], "--clean" in sys.argv[2:])
+    # Installers up to 2026.12.23 may add --clean, which is now what always happens.
+    activate(Path(__file__).resolve().parent, sys.argv[1])

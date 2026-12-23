@@ -58,19 +58,17 @@ def show_version(json_out: bool = output.json_option()) -> None:
 
 @app.command()
 def update(
-    clean: bool = typer.Option(False, "--clean", help="Remove unused older managed builds."),
+    # What always happens now; accepted for those used to asking for it.
+    _clean: bool = typer.Option(False, "--clean", hidden=True),
 ) -> None:
-    """Install the latest release using the bundled installer."""
+    """Install the latest release and remove the older ones nothing uses."""
     bundle = Path(sys.prefix).resolve().parent
     if not (bundle / ".mnemo-sha256").is_file():
         typer.echo("Run install.sh to migrate this installation to a managed release.", err=True)
         raise typer.Exit(1)
     # Replace the process so the old runtime's shared lease is released before cleanup.
     prefix = bundle.parents[3]
-    script = bundle / "install.sh"
-    args = ["sh", str(script)]
-    if clean:
-        args.append("--clean")
+    args = ["sh", str(bundle / "install.sh")]
     os.execve("/bin/sh", args, {**os.environ, "KEEPCLUE_INSTALL_PREFIX": str(prefix)})
 
 

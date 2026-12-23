@@ -363,7 +363,7 @@ def test_large_answers_do_not_make_the_connector_grow(tmp_path):
 
 
 def test_the_connector_holds_its_marker_and_its_installed_version(free_tcp_port, tmp_path):
-    """The service counts the one; `update --clean` deletes no version that has the other."""
+    """The service counts the one; an update deletes no version that has the other."""
     env = service_env("127.0.0.1", free_tcp_port, tmp_path / "data")
     command, interpreter = _installed_connector(tmp_path)
     link = tmp_path / "keepclue-mcp"  # started through a link, as an installed one is

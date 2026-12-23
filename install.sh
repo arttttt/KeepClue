@@ -11,10 +11,10 @@ fetch_asset() {
 }
 
 install_keepclue() {
-    case "$#" in
-        0) ;;
-        1) if [ "$1" != "--clean" ]; then echo "Usage: install.sh [--clean]" >&2; exit 2; fi ;;
-        *) echo "Usage: install.sh [--clean]" >&2; exit 2 ;;
+    # --clean is what always happens now; commands written before that still pass it.
+    case "$*" in
+        ''|--clean) ;;
+        *) echo "Usage: install.sh" >&2; exit 2 ;;
     esac
 
     system=$(uname -s)
@@ -64,7 +64,7 @@ install_keepclue() {
         shasum -a 256 -c expected >&2
     fi
     tar -xzf "$archive"
-    mnemo/python/bin/python3.13 -I mnemo/activate.py "$digest" "$@"
+    mnemo/python/bin/python3.13 -I mnemo/activate.py "$digest"
 }
 
 install_keepclue "$@"
