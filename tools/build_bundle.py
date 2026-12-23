@@ -1,11 +1,14 @@
 """Bundle a uv-managed interpreter and a locked, non-editable mnemo installation."""
 
+import io
 import platform
 import sys
 import sysconfig
 import tarfile
 from importlib.metadata import distribution
 from pathlib import Path
+
+from tools import glibc
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,6 +64,11 @@ def build() -> None:
         for entry in distribution("mnemo").entry_points:
             if entry.group == "console_scripts":
                 add(ROOT / "tools/bundle/launch.sh", Path("bin") / entry.name)
+        if platform.system() == "Linux":  # the installer refuses an older system
+            text = glibc.as_text(glibc.minimum([runtime, packages])).encode()
+            info = tarfile.TarInfo("mnemo/glibc")
+            info.size = len(text)
+            archive.addfile(info, io.BytesIO(text))
     print(output)
 
 

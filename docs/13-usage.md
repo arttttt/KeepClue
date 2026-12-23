@@ -3,8 +3,9 @@
 ## Install a release
 
 Use the latest [GitHub release](https://github.com/arttttt/mnemo/releases)
-on Apple Silicon or Linux with glibc (x86-64 or ARM64). The installer uses a
-POSIX shell, curl, tar, awk and either sha256sum or shasum. Each archive
+on Apple Silicon or Linux with glibc (x86-64 or ARM64). glibc 2.39, the one of
+Ubuntu 24.04, is always enough; if an older one is not, the installer says so and
+changes nothing. It uses a POSIX shell, curl, tar, awk and either sha256sum or shasum. Each archive
 includes Python 3.13, the CLI, MCP connector, service and native dependencies.
 Model weights download on first use and stay under `~/.keepclue/models` by default.
 
