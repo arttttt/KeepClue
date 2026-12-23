@@ -13,8 +13,8 @@ embedded embedder. Agents connect to it through thin shims. The optional generat
 └──────┬──────┘  └──────┬──────┘         └──────┬──────┘
        │ MCP            │ MCP                   │ MCP
    ┌───▼────┐       ┌───▼────┐              ┌───▼────┐
-   │keepclue│       │keepclue│     ...      │keepclue│   ← thin stdio proxies (~40 MB each,
-   │  -mcp  │       │  -mcp  │              │  -mcp  │      no embedder/store)
+   │keepclue│       │keepclue│     ...      │keepclue│   ← thin stdio connectors (Rust,
+   │  -mcp  │       │  -mcp  │              │  -mcp  │      1–3 MB each, no embedder/store)
    └───┬────┘       └───┬────┘              └───┬────┘
        └────────────────┼───────────────────────┘
                         │ HTTP/streamable‑http (localhost)
@@ -39,19 +39,24 @@ embedded embedder. Agents connect to it through thin shims. The optional generat
 
 ## Components
 
-### 1. Connector (`keepclue-mcp`, thin MCP proxy)
+### 1. Connector (`keepclue-mcp`, a small Rust program in `connector/`)
 - Configure each client to run the installed `keepclue-mcp` executable.
-- A **stdio** process that proxies MCP calls to the shared service over streamable‑http. No embedder/store —
-  ~40 MB (Python + the MCP SDK), one per agent, living in the agent's own process tree.
-- **Starts the service** on launch if it is not up (single‑spawn lock + readiness poll — see
-  [07-lifecycle-and-ram.md](07-lifecycle-and-ram.md)); the service counts live connectors (per‑run `flock` markers
-  the kernel frees on death) and idle‑exits on grace.
-- **Owns the run's session id** (one per connector run) and sends it to the service as request metadata, so the
+- A **stdio** process, one per agent, living in the agent's own process tree. It answers the handshake itself and
+  passes `tools/list` and `tools/call` to the shared service over streamable‑http, arguments and results unchanged.
+  No embedder/store — 1–3 MB, which is why it is the one part not written in Python.
+- **Knows no settings of its own**: on launch it asks `keepclue-launcher`, a short Python process, where the service
+  is and how to introduce itself.
+- **Starts the service** on the agent's first request if it is not up, again through `keepclue-launcher`
+  (single‑spawn lock + readiness poll — see [07-lifecycle-and-ram.md](07-lifecycle-and-ram.md)); the service counts
+  live connectors (per‑run `flock` markers the kernel frees on death) and idle‑exits on grace.
+- **Never repeats a call that may have reached the service.** If the connection breaks after sending, the agent gets
+  an error; only a call that could not be sent is tried again, once the service is up.
+- **Holds the run's session id** (one per connector run) and sends it to the service as request metadata, so the
   service stamps provenance without inventing it.
 
 ### 2. KeepClue service (core, one process)
 - **MCP router** (the `mcp` SDK's `MCPServer`): exposes the tools from [05-mcp-api.md](05-mcp-api.md). Every tool
-  call passes one boundary (`MnemoMCPServer.call_tool`) that runs calls one at a time in arrival order, binds the
+  call passes one boundary (`KeepClueMCPServer.call_tool`) that runs calls one at a time in arrival order, binds the
   calling agent's session id for the call, and returns any failure to the agent as a readable tool error.
 - **Write path**: `remember` commits the text, then schedules the vector. The
   [embedding scheduler](#deferred-embedding-async-vector-computation) handles backpressure.

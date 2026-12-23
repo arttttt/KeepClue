@@ -1,7 +1,7 @@
 """MemoryType is a proper enum (not a bare str), and each member carries its own token cap."""
 from __future__ import annotations
 
-from mnemo.domain.memory_type import MemoryType
+from keepclue.domain.memory_type import MemoryType
 
 
 def test_each_type_exposes_a_positive_token_cap():

@@ -7,12 +7,12 @@ idempotent, non-destructive upsert.
 """
 import json
 
-from mnemo.adapters.setup.cli_client_installer import CliClientInstaller
-from mnemo.adapters.setup.client_registry import build_installers
-from mnemo.adapters.setup.mcp_servers_json_installer import McpServersJsonInstaller
-from mnemo.adapters.setup.opencode_installer import OpencodeInstaller
+from keepclue.adapters.setup.cli_client_installer import CliClientInstaller
+from keepclue.adapters.setup.client_registry import build_installers
+from keepclue.adapters.setup.mcp_servers_json_installer import McpServersJsonInstaller
+from keepclue.adapters.setup.opencode_installer import OpencodeInstaller
 
-_ARGV = ["/opt/bin/mnemo-mcp"]
+_ARGV = ["/opt/bin/keepclue-mcp"]
 
 
 class _FakeRunner:
@@ -36,7 +36,7 @@ def test_kimi_code_is_wired_through_its_mcp_json_not_a_cli(tmp_path):
     config = tmp_path / ".kimi-code" / "mcp.json"
     config.parent.mkdir()
     config.write_text(json.dumps({"mcpServers": {
-        "mnemo": {"type": "stdio", "command": "uv", "args": ["run", "mnemo-mcp"]},
+        "mnemo": {"type": "stdio", "command": "uv", "args": ["run", "keepclue-mcp"]},
         "other": {"command": "x"},
     }}))
     runner = _FakeRunner()
@@ -51,7 +51,7 @@ def test_kimi_code_is_wired_through_its_mcp_json_not_a_cli(tmp_path):
     assert runner.calls == []
     servers = json.loads(config.read_text())["mcpServers"]
     assert servers == {
-        "mnemo": {"command": "/opt/bin/mnemo-mcp", "args": []},
+        "mnemo": {"command": "/opt/bin/keepclue-mcp", "args": []},
         "other": {"command": "x"},
     }
 
@@ -77,7 +77,7 @@ def test_cli_installer_runs_the_official_add_command():
     assert result.status == "ok"
     assert runner.calls == [
         ["claude", "mcp", "add", "--transport", "stdio", "--scope", "user",
-         "mnemo", "--", "/opt/bin/mnemo-mcp"]
+         "mnemo", "--", "/opt/bin/keepclue-mcp"]
     ]
 
 
@@ -90,9 +90,9 @@ def test_cli_installer_reports_failure_on_nonzero_exit():
 
 
 def test_subprocess_runner_returns_nonzero_for_a_missing_binary():
-    # The named `mnemo setup <client>` path runs the client's binary without detect(),
+    # The named `keepclue setup <client>` path runs the client's binary without detect(),
     # so a missing binary must surface as a non-zero code, not a raised OSError/traceback.
-    from mnemo.adapters.setup.command_runner import SubprocessCommandRunner
+    from keepclue.adapters.setup.command_runner import SubprocessCommandRunner
 
     code = SubprocessCommandRunner().run(["mnemo-no-such-client-binary-zzqqx"])
     assert code != 0
@@ -100,11 +100,11 @@ def test_subprocess_runner_returns_nonzero_for_a_missing_binary():
 
 def test_mcp_servers_json_creates_and_preserves_other_servers(tmp_path):
     config = tmp_path / ".cursor" / "mcp.json"
-    installer = McpServersJsonInstaller("cursor", config, "mnemo", ["/opt/bin/mnemo-mcp", "--x"])
+    installer = McpServersJsonInstaller("cursor", config, "mnemo", ["/opt/bin/keepclue-mcp", "--x"])
 
     installer.install()
     data = json.loads(config.read_text())
-    assert data["mcpServers"]["mnemo"] == {"command": "/opt/bin/mnemo-mcp", "args": ["--x"]}
+    assert data["mcpServers"]["mnemo"] == {"command": "/opt/bin/keepclue-mcp", "args": ["--x"]}
 
     # A pre-existing, unrelated server must survive a (re-)install.
     config.write_text(json.dumps({"mcpServers": {"other": {"command": "x"}}}))
@@ -118,12 +118,12 @@ def test_opencode_installer_uses_local_schema_and_preserves_keys(tmp_path):
     config.parent.mkdir(parents=True)
     config.write_text(json.dumps({"$schema": "https://opencode.ai/config.json"}))
 
-    OpencodeInstaller("opencode", config, "mnemo", ["/opt/bin/mnemo-mcp"]).install()
+    OpencodeInstaller("opencode", config, "mnemo", ["/opt/bin/keepclue-mcp"]).install()
     data = json.loads(config.read_text())
     assert data["$schema"] == "https://opencode.ai/config.json"  # preserved
     assert data["mcp"]["mnemo"] == {
         "type": "local",
-        "command": ["/opt/bin/mnemo-mcp"],
+        "command": ["/opt/bin/keepclue-mcp"],
         "enabled": True,
     }
 
@@ -134,15 +134,15 @@ def test_opencode_installer_follows_a_file_in_opencode_2_shape(tmp_path):
     config = tmp_path / "opencode.json"
     remote = {"type": "remote", "url": "https://example.com/mcp"}
     config.write_text(json.dumps({"mcp": {
-        "mnemo": {"type": "local", "command": ["uv", "run", "mnemo-mcp"], "enabled": True},
+        "mnemo": {"type": "local", "command": ["uv", "run", "keepclue-mcp"], "enabled": True},
         "servers": {"other": remote},
     }}))
 
-    OpencodeInstaller("opencode", config, "mnemo", ["/opt/bin/mnemo-mcp"]).install()
+    OpencodeInstaller("opencode", config, "mnemo", ["/opt/bin/keepclue-mcp"]).install()
 
     assert json.loads(config.read_text())["mcp"] == {"servers": {
         "other": remote,
-        "mnemo": {"type": "local", "command": ["/opt/bin/mnemo-mcp"]},
+        "mnemo": {"type": "local", "command": ["/opt/bin/keepclue-mcp"]},
     }}
 
 
@@ -151,9 +151,9 @@ def test_opencode_installer_tells_a_version_1_server_named_servers_from_the_map(
     named_servers = {"type": "local", "command": ["other-mcp"], "enabled": True}
     config.write_text(json.dumps({"mcp": {"servers": named_servers}}))
 
-    OpencodeInstaller("opencode", config, "mnemo", ["/opt/bin/mnemo-mcp"]).install()
+    OpencodeInstaller("opencode", config, "mnemo", ["/opt/bin/keepclue-mcp"]).install()
 
     assert json.loads(config.read_text())["mcp"] == {
         "servers": named_servers,
-        "mnemo": {"type": "local", "command": ["/opt/bin/mnemo-mcp"], "enabled": True},
+        "mnemo": {"type": "local", "command": ["/opt/bin/keepclue-mcp"], "enabled": True},
     }

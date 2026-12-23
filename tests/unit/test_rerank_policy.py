@@ -1,8 +1,8 @@
 """The search rerank gate: rerank only an ambiguous result (weak top hit OR channel split)."""
 from __future__ import annotations
 
-from mnemo.application.fusion.results import RetrievalSignals
-from mnemo.application.search.rerank_policy import RerankPolicy
+from keepclue.application.fusion.results import RetrievalSignals
+from keepclue.application.search.rerank_policy import RerankPolicy
 
 
 def _signals(*, dense_top1: float, agree: bool) -> RetrievalSignals:

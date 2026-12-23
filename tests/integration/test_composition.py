@@ -1,12 +1,12 @@
 """The composition root wires a working use case from config, on each backend."""
 import pytest
 
-from mnemo.infrastructure.composition import (
+from keepclue.infrastructure.composition import (
     _build_generator,
     _build_reranker,
     build_container,
 )
-from mnemo.infrastructure.config import (
+from keepclue.infrastructure.config import (
     DEFAULT_GENERATOR_REVISION,
     DEFAULT_RERANKER,
     DEFAULT_RERANKER_FILE,
@@ -16,9 +16,9 @@ from mnemo.infrastructure.config import (
 
 
 def test_from_env_defaults(monkeypatch, tmp_path):
-    for var in ("MNEMO_SQLITE_PATH", "MNEMO_EMBEDDER"):
+    for var in ("KEEPCLUE_SQLITE_PATH", "KEEPCLUE_EMBEDDER"):
         monkeypatch.delenv(var, raising=False)
-    monkeypatch.setenv("MNEMO_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("KEEPCLUE_DATA_DIR", str(tmp_path))
 
     config = Config.from_env()
     assert config.embedder == "pplx"  # the default embedder
@@ -26,9 +26,9 @@ def test_from_env_defaults(monkeypatch, tmp_path):
 
 
 def test_from_env_reads_model_revisions(monkeypatch, tmp_path):
-    monkeypatch.setenv("MNEMO_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("MNEMO_RERANKER_REVISION", "reranker-commit")
-    monkeypatch.setenv("MNEMO_GENERATOR_REVISION", "generator-commit")
+    monkeypatch.setenv("KEEPCLUE_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("KEEPCLUE_RERANKER_REVISION", "reranker-commit")
+    monkeypatch.setenv("KEEPCLUE_GENERATOR_REVISION", "generator-commit")
 
     config = Config.from_env()
 
@@ -53,7 +53,7 @@ def test_default_generator_uses_the_pinned_revision(monkeypatch):
 def test_custom_hf_generator_requires_a_revision():
     config = Config(data_dir="/tmp", embedder="hash", generator="org/custom-gguf")
 
-    with pytest.raises(ValueError, match="MNEMO_GENERATOR_REVISION"):
+    with pytest.raises(ValueError, match="KEEPCLUE_GENERATOR_REVISION.*absolute path"):
         _build_generator(config)
 
 
@@ -75,7 +75,7 @@ def test_local_generator_does_not_need_a_revision(tmp_path, monkeypatch):
 
 def test_custom_hf_reranker_requires_and_forwards_a_revision(monkeypatch):
     without_revision = Config(data_dir="/tmp", embedder="hash", reranker="org/reranker")
-    with pytest.raises(ValueError, match="MNEMO_RERANKER_REVISION"):
+    with pytest.raises(ValueError, match="KEEPCLUE_RERANKER_REVISION.*absolute path"):
         _build_reranker(without_revision)
 
     captured = {}
@@ -108,7 +108,7 @@ def test_default_reranker_wires_the_bge_gguf_with_its_pinned_revision(monkeypatc
 
     monkeypatch.setattr("llmkit.build.build_reranker", capture)
 
-    # Opt in to the bge GGUF (no longer the default) — the build path under MNEMO_RERANKER.
+    # Opt in to the bge GGUF (no longer the default) — the build path under KEEPCLUE_RERANKER.
     _build_reranker(Config(data_dir="/tmp", embedder="hash", reranker=DEFAULT_RERANKER))
 
     source = captured["config"].source
@@ -143,7 +143,7 @@ def test_local_gguf_reranker_does_not_need_a_revision(tmp_path, monkeypatch):
 
 def test_build_container_wires_the_sqlite_backend(tmp_path):
     pytest.importorskip("sqlite_vec")
-    from mnemo.adapters.store.sqlite_vec_repository import SqliteRepositoryImpl
+    from keepclue.adapters.store.sqlite_vec_repository import SqliteRepositoryImpl
 
     config = Config(
         data_dir=str(tmp_path),

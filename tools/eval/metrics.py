@@ -1,4 +1,4 @@
-"""Pure metrics (NO mnemo import) — so isolated-venv scorers (e.g. MLX) can reuse them.
+"""Pure metrics (NO keepclue import) — so isolated-venv scorers (e.g. MLX) can reuse them.
 
 - Bucket: retrieval Recall@k / AnyEvidence@k / CompleteEvidence@k / MRR.
 - Tally: a simple top-1 hit/win/loss accumulator.

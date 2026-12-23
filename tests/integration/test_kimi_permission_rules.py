@@ -11,10 +11,10 @@ import sys
 
 import pytest
 
-from mnemo.adapters.setup import kimi_permission_rules
-from mnemo.adapters.setup.client_registry import build_installers
-from mnemo.adapters.setup.kimi_permission_rules import KimiPermissionRules
-from mnemo.adapters.setup.permission_rules import ADDED, PRESENT, RulesNotWritten
+from keepclue.adapters.setup import kimi_permission_rules
+from keepclue.adapters.setup.client_registry import build_installers
+from keepclue.adapters.setup.kimi_permission_rules import KimiPermissionRules
+from keepclue.adapters.setup.permission_rules import ADDED, PRESENT, RulesNotWritten
 
 needs_tomllib = pytest.mark.skipif(sys.version_info < (3, 11), reason="tomllib is 3.11+")
 
@@ -43,7 +43,7 @@ def _rules_in(path):
 
 
 def _kimi(home, env):
-    installers = build_installers(connector_argv=["/opt/bin/mnemo-mcp"], home=home, env=env)
+    installers = build_installers(connector_argv=["/opt/bin/keepclue-mcp"], home=home, env=env)
     return next(installer for installer in installers if installer.name == "kimi-code")
 
 
@@ -222,6 +222,6 @@ def test_kimi_setup_wires_the_server_and_its_rules_in_kimi_home(tmp_path):
 
     assert result.status == "ok" and result.message == ADDED
     assert json.loads((kimi_home / "mcp.json").read_text())["mcpServers"]["mnemo"] == {
-        "command": "/opt/bin/mnemo-mcp", "args": []
+        "command": "/opt/bin/keepclue-mcp", "args": []
     }
     assert _rules_in(kimi_home / "config.toml") == _RULES

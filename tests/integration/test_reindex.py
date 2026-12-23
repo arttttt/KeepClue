@@ -5,15 +5,15 @@ import pytest
 
 pytest.importorskip("sqlite_vec")
 
-from mnemo.adapters.embedding.hash_embedder import HashEmbedder
-from mnemo.adapters.embedding.sync_embedding_scheduler import SyncEmbeddingScheduler
-from mnemo.adapters.session.in_process_session_provider import InProcessSessionProvider
-from mnemo.application.fusion.fuser import Fuser
-from mnemo.application.project_gate import ProjectGate
-from mnemo.application.use_cases.reindex_memories import ReindexMemories
-from mnemo.application.use_cases.remember_memory import RememberMemoryUseCaseImpl
-from mnemo.application.use_cases.search_memory import SearchMemoryUseCaseImpl
-from mnemo.domain.memory import Memory
+from keepclue.adapters.embedding.hash_embedder import HashEmbedder
+from keepclue.adapters.embedding.sync_embedding_scheduler import SyncEmbeddingScheduler
+from keepclue.adapters.session.in_process_session_provider import InProcessSessionProvider
+from keepclue.application.fusion.fuser import Fuser
+from keepclue.application.project_gate import ProjectGate
+from keepclue.application.use_cases.reindex_memories import ReindexMemories
+from keepclue.application.use_cases.remember_memory import RememberMemoryUseCaseImpl
+from keepclue.application.use_cases.search_memory import SearchMemoryUseCaseImpl
+from keepclue.domain.memory import Memory
 from tests.support.sqlite_store import open_store
 
 
@@ -82,7 +82,7 @@ def test_reindex_is_noop_when_dimension_unchanged(store):
 def test_reindex_pages_through_all_pending(store, monkeypatch):
     # Force several pages so the drain loop — not a single pre-read count — is exercised:
     # every pending row must be re-embedded, none missed at a page boundary.
-    import mnemo.application.use_cases.reindex_memories as reindex_module
+    import keepclue.application.use_cases.reindex_memories as reindex_module
 
     monkeypatch.setattr(reindex_module, "_REINDEX_PAGE", 2)
     repo, _ = store
@@ -152,9 +152,9 @@ def test_sqlite_set_dimension_rebuilds_fts(tmp_path):
 
 def test_cli_reindex(tmp_path, monkeypatch):
     testing = pytest.importorskip("typer.testing")
-    monkeypatch.setenv("MNEMO_EMBEDDER", "hash")
-    monkeypatch.setenv("MNEMO_DATA_DIR", str(tmp_path))
-    from mnemo.adapters.cli.app import app
+    monkeypatch.setenv("KEEPCLUE_EMBEDDER", "hash")
+    monkeypatch.setenv("KEEPCLUE_DATA_DIR", str(tmp_path))
+    from keepclue.adapters.cli.app import app
 
     runner = testing.CliRunner()
     runner.invoke(app, ["store", "a memory to reindex", "--project", "api"])

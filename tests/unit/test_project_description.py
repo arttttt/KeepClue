@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from mnemo.application.project_description import enforce_description_cap
-from mnemo.application.token_budget import TokenBudget
-from mnemo.domain.constants import PROJECT_DESCRIPTION_MAX_TOKENS
+from keepclue.application.project_description import enforce_description_cap
+from keepclue.application.token_budget import TokenBudget
+from keepclue.domain.constants import PROJECT_DESCRIPTION_MAX_TOKENS
 
 
 class _Counter:

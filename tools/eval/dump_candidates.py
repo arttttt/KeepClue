@@ -13,7 +13,7 @@ import argparse
 import json
 from pathlib import Path
 
-from mnemo.application.results.search_result import SearchResult
+from keepclue.application.results.search_result import SearchResult
 
 from tools.eval import core
 
@@ -23,7 +23,7 @@ def main() -> None:
     p.add_argument("--store-dir", type=Path, required=True, help="store dir from an eval.locomo ingest")
     p.add_argument("--data", type=Path, default=core.DEFAULT_DATA)
     p.add_argument("--embedder", default="pplx", choices=["pplx", "hash"])
-    p.add_argument("--models-dir", default=str(Path("~/.mnemo/models").expanduser()))
+    p.add_argument("--models-dir", default=str(Path("~/.keepclue/models").expanduser()))
     p.add_argument("--candidates", type=int, default=20, help="hybrid top-N pool per question")
     p.add_argument("--max-questions", type=int, default=400)
     p.add_argument("--out", type=Path, default=core.RESULTS_DIR / "candidates.json")

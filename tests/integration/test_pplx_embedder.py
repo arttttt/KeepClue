@@ -8,8 +8,8 @@ def test_pplx_embedder_encodes_and_ranks(tmp_path):
     pytest.importorskip("onnxruntime")
     pytest.importorskip("tokenizers")
     pytest.importorskip("huggingface_hub")
-    from mnemo.infrastructure.composition import _build_embedder
-    from mnemo.infrastructure.config import Config
+    from keepclue.infrastructure.composition import _build_embedder
+    from keepclue.infrastructure.config import Config
 
     config = Config(
         data_dir=str(tmp_path),

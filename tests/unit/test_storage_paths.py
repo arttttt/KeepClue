@@ -1,7 +1,7 @@
 import pytest
 
-from mnemo.infrastructure.config import Config
-from mnemo.infrastructure.paths import storage_root
+from keepclue.infrastructure.config import Config
+from keepclue.infrastructure.paths import storage_root
 
 
 def test_select_existing_store_without_creating_a_second_one(tmp_path):
@@ -29,6 +29,19 @@ def test_external_paths_and_current_settings_take_precedence(monkeypatch, tmp_pa
     assert config.port == 4555
     monkeypatch.setenv("KEEPCLUE_PORT", "bad")
     with pytest.raises(ValueError, match="KEEPCLUE_PORT"):
+        Config.from_env()
+
+
+def test_legacy_settings_still_work_alone(monkeypatch, tmp_path):
+    monkeypatch.setenv("MNEMO_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("MNEMO_EMBEDDER", "hash")
+    monkeypatch.setenv("MNEMO_PORT", "1234")
+    config = Config.from_env()
+    assert (config.data_dir, config.embedder, config.port) == (
+        str(tmp_path / "data"), "hash", 1234,
+    )
+    monkeypatch.setenv("MNEMO_PORT", "bad")
+    with pytest.raises(ValueError, match="MNEMO_PORT"):  # the name the user has set
         Config.from_env()
 
 

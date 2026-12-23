@@ -29,7 +29,7 @@ def test_build_embedder_sizes_the_pool():
         ModelConfig(source=OnnxSource(repo="some/repo"), residency=Resident(), pool_size=4),
         dim=8,
     )
-    assert embedder._manager._size == 4  # MNEMO_EMBED_WORKERS flows through to the pool size
+    assert embedder._manager._size == 4  # KEEPCLUE_EMBED_WORKERS flows through to the pool size
 
 
 def test_build_generator_from_a_gguf_source():

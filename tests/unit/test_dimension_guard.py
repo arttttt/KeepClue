@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from mnemo.infrastructure.dimension_guard import verify_store_dimension
+from keepclue.infrastructure.dimension_guard import verify_store_dimension
 
 
 class _Queue:

@@ -3,8 +3,8 @@ text+vector, a browse neither; exactly one without the other is a caller bug, re
 early with a clear error instead of crashing deep in the store's dense leg."""
 import pytest
 
-from mnemo.application.retrieval import Retrieval
-from mnemo.application.search_criteria import SearchCriteria
+from keepclue.application.retrieval import Retrieval
+from keepclue.application.search_criteria import SearchCriteria
 
 _CRITERIA = SearchCriteria(scope="all")
 

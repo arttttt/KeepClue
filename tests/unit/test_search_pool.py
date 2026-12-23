@@ -1,7 +1,7 @@
 """scaled_pool: the rerank over-fetch grows WITH the requested k (floored + capped), so a
 small page does not read the whole store and a large one still has rerank headroom — not a
 flat constant."""
-from mnemo.application.search.retrieve_stage import scaled_pool
+from keepclue.application.search.retrieve_stage import scaled_pool
 
 
 def test_scaled_pool_grades_with_k_within_floor_and_cap():

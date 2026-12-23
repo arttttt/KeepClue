@@ -14,6 +14,15 @@ Concrete choices for v1, with the rationale and the alternatives considered.
 - Exposes the tools from [05-mcp-api.md](05-mcp-api.md).
 - Transport: **streamable‑http** for the shared service + a thin **stdio connector** (`keepclue-mcp`) per agent.
 
+## Connector: **Rust** (`connector/`)
+
+- **Why:** one copy runs for every agent, and a Python one takes 56–62 MB of memory each; this one takes 1–3 MB.
+  Everything that exists once — the service, the CLI, the settings — stays in Python.
+- **Libraries:** `tokio` (one thread), `hyper` with its `http-body-util` and `bytes` (HTTP/1 client),
+  `serde`/`serde_json`, `dlmalloc` (the allocator of macOS would keep the memory of large answers). No MCP SDK: the
+  connector passes two methods on without looking into them and answers the few others itself. Our own code has no
+  `unsafe`.
+
 ## Store (embedded): **SQLite + `sqlite-vec` + FTS5**
 
 KeepClue's core is a **mutable, evolving typed store** (in‑place updates, atomic supersede, point lookups, edges)
@@ -62,7 +71,7 @@ requests. Reranking is disabled by default. See [model choices](06-models.md).
 ## Dependency shortlist (Python)
 
 ```
-mcp                      # MCPServer + the stdio proxy (lowlevel Server + client)
+mcp                      # MCPServer
 sqlite-vec               # vector search inside SQLite (FTS5 is built in)
 onnxruntime + tokenizers
 llama-cpp-python         # shipped recall generator runtime (model stage can be disabled)
@@ -76,7 +85,7 @@ Dependencies point **inward** (domain ← application ← adapters ← infrastru
 (SOLID/DRY/KISS — see [02-requirements.md](02-requirements.md) NFR‑19..22).
 
 ```
-src/mnemo/
+src/keepclue/
 ├── domain/            # entities & pure rules: Memory, types, scopes, hashing/normalize. No deps.
 ├── application/       # use cases + ports (interfaces)
 │   ├── ports/           TextEmbedder, MemoryRepository

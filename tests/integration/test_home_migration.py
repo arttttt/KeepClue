@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from mnemo.infrastructure import home_migration as migration
-from mnemo.infrastructure.config import Config
+from keepclue.infrastructure import home_migration as migration
+from keepclue.infrastructure.config import Config
 from tools.bundle.activate import check_storage
 
 

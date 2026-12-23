@@ -1,11 +1,11 @@
 """The plan vocabulary — operations are matchable and an empty plan reports empty."""
 from __future__ import annotations
 
-from mnemo.application.pipeline.operations import Flag, Insert, Supersede
-from mnemo.application.pipeline.plan import Plan
-from mnemo.application.pipeline.proposed_memory import ProposedMemory
-from mnemo.domain.memory_type import MemoryType
-from mnemo.domain.scope import Scope
+from keepclue.application.pipeline.operations import Flag, Insert, Supersede
+from keepclue.application.pipeline.plan import Plan
+from keepclue.application.pipeline.proposed_memory import ProposedMemory
+from keepclue.domain.memory_type import MemoryType
+from keepclue.domain.scope import Scope
 
 
 def _merged() -> ProposedMemory:

@@ -1,15 +1,15 @@
 # tools/eval — in-repo evaluation harness
 
-Developer benchmarks. Not shipped in the wheel; not imported by `mnemo`. Run from a checkout
-with `uv run python -m tools.eval.<name>` (the package resolves `mnemo` via the editable
+Developer benchmarks. Not shipped in the wheel; not imported by `keepclue`. Run from a checkout
+with `uv run python -m tools.eval.<name>` (the package resolves `keepclue` via the editable
 install; data/outputs are gitignored).
 
 ## Layout
 
 ```
 tools/eval/
-  core.py          # isolated mnemo Container + manifest I/O + LoCoMo dataset loaders (mnemo)
-  metrics.py       # PURE (no mnemo): Recall@k / MRR / AnyEvidence@k / CompleteEvidence@k,
+  core.py          # isolated KeepClue Container + manifest I/O + LoCoMo dataset loaders
+  metrics.py       # PURE (no keepclue): Recall@k / MRR / AnyEvidence@k / CompleteEvidence@k,
                    #   the top-1 A/B Tally, score_candidates / report_ab, abstention curve,
                    #   lexical corroboration
   rerankers.py     # in-process reranker backends (ONNX CPU, GGUF Metal) + sanity_check
@@ -26,13 +26,13 @@ tools/eval/
     qwen3.py       #   Qwen3-Reranker-0.6B (GGUF Q8/Metal)
 ```
 
-`metrics.py` imports no mnemo, so the isolated-venv scorers reuse it; `core.py` re-exports it
+`metrics.py` imports no keepclue, so the isolated-venv scorers reuse it; `core.py` re-exports it
 for the in-process runners.
 
 ## LoCoMo Tier-1 retrieval
 
 LLM-free, the **search path only** — "if the gold source isn't retrieved, no gate or generator
-can recover it". Validates the machinery against a public standard; **not** mnemo on its real
+can recover it". Validates the machinery against a public standard; **not** KeepClue on its real
 domain. Read the per-category breakdown, never the aggregate (LoCoMo headline numbers are
 contested). `AnyEvidence@k` vs `CompleteEvidence@k` splits multi-hop into found-one (coverage)
 vs found-none (relevance).
@@ -78,7 +78,7 @@ the pick. Caveat: LoCoMo is conversational; the final decision belongs to the do
 
 ## п3 — domain eval (project-fact, the real go/no-go)
 
-mnemo on its ACTUAL job: project-fact recall + safe abstention. A self-contained, checked-in
+KeepClue on its ACTUAL job: project-fact recall + safe abstention. A self-contained, checked-in
 fixture (`fixtures/domain_v1.json` — a fictional `orchard` service + `console` UI + global rules,
 27 memories) with a 26-question set across three slices: **answerable**, **irrelevant** (REFUSE;
 on-topic traps), and **superseded** (gold = the CURRENT version). Gold is referenced by a stable

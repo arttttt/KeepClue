@@ -1,6 +1,6 @@
 {
   "version": "domain-v1",
-  "description": "A self-contained project-fact corpus for mnemo's REAL job: precise project-fact recall + safe abstention. A fictional backend service 'orchard' (job scheduling) + a 'console' web UI + global engineering rules, with a question set across three slices: answerable (the fact is in the bank), irrelevant (nothing answers it -> REFUSE; on-topic traps), and superseded (a newer version exists -> gold is the CURRENT value). Gold is referenced by a stable memory 'key', never a volatile store id. Memories are ingested in array order, so a topic_key reused later supersedes the earlier one, and a newer coexisting note is more recent.",
+  "description": "A self-contained project-fact corpus for keepclue's REAL job: precise project-fact recall + safe abstention. A fictional backend service 'orchard' (job scheduling) + a 'console' web UI + global engineering rules, with a question set across three slices: answerable (the fact is in the bank), irrelevant (nothing answers it -> REFUSE; on-topic traps), and superseded (a newer version exists -> gold is the CURRENT value). Gold is referenced by a stable memory 'key', never a volatile store id. Memories are ingested in array order, so a topic_key reused later supersedes the earlier one, and a newer coexisting note is more recent.",
   "projects": ["orchard", "console"],
   "memories": [
     {"key": "orchard/queue-backend", "type": "decision", "scope": "project", "project": "orchard",

@@ -35,7 +35,7 @@ def _wait_until_listening(proc, host: str, port: int, timeout: float = 20.0) -> 
 
 @pytest.fixture
 def service(tmp_path):
-    """A running `mnemo-service` (offline: memory store + hash embedder).
+    """A running `keepclue-service` (offline: memory store + hash embedder).
 
     Yields ``(host, port)``.
     """
@@ -44,7 +44,7 @@ def service(tmp_path):
     pytest.importorskip("sqlite_vec")
     host, port = "127.0.0.1", free_port()
     proc = subprocess.Popen(
-        [sys.executable, "-c", "from mnemo.adapters.mcp.service import main; main()"],
+        [sys.executable, "-c", "from keepclue.adapters.mcp.service import main; main()"],
         env=service_env(host, port, tmp_path),
     )
     try:

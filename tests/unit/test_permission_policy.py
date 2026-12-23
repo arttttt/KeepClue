@@ -10,7 +10,7 @@ import json
 from fnmatch import fnmatchcase
 from pathlib import Path
 
-from mnemo.adapters.setup.permission_policy import POLICY
+from keepclue.adapters.setup.permission_policy import POLICY
 
 _GOLDEN_TOOLS = Path(__file__).parents[1] / "integration" / "golden" / "mcp_tools.json"
 

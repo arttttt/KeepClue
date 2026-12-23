@@ -1,5 +1,5 @@
 """parse_selection turns a user's list pick into chosen 0-based indices."""
-from mnemo.adapters.setup.selection import parse_selection
+from keepclue.adapters.setup.selection import parse_selection
 
 
 def test_all_and_star_select_everything():

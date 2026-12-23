@@ -1,5 +1,5 @@
 """Service shutdown frees the embedder pool when the embedder supports close()."""
-from mnemo.adapters.mcp.service import _close_embedder
+from keepclue.adapters.mcp.service import _close_embedder
 
 
 def test_close_embedder_calls_close_when_present():

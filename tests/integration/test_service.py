@@ -1,7 +1,7 @@
 """The shared service serves MCP over streamable-http, and several agents share it.
 
 Drives the real boundary: a streamable-http MCP client against a running
-`mnemo-service` subprocess (offline: memory store + hash embedder).
+`keepclue-service` subprocess (offline: memory store + hash embedder).
 """
 import pytest
 

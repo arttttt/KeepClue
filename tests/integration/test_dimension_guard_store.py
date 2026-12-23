@@ -6,7 +6,7 @@ import pytest
 
 pytest.importorskip("sqlite_vec")
 
-from mnemo.infrastructure.dimension_guard import verify_store_dimension
+from keepclue.infrastructure.dimension_guard import verify_store_dimension
 from tests.support.sqlite_store import open_store
 
 

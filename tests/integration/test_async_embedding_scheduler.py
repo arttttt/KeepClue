@@ -3,9 +3,9 @@ import logging
 import sqlite3
 import time
 
-from mnemo.adapters.embedding.async_embedding_scheduler import AsyncEmbeddingScheduler
-from mnemo.adapters.embedding.hash_embedder import HashEmbedder
-from mnemo.domain.memory import Memory
+from keepclue.adapters.embedding.async_embedding_scheduler import AsyncEmbeddingScheduler
+from keepclue.adapters.embedding.hash_embedder import HashEmbedder
+from keepclue.domain.memory import Memory
 from tests.support.sqlite_store import open_store
 
 
@@ -93,7 +93,7 @@ def test_inline_backpressure_logs_a_warning(tmp_path, caplog):
     repo = _repo(tmp_path)
     scheduler = AsyncEmbeddingScheduler(HashEmbedder(), repo, queue_max=0)
     memory = _pending(repo, "inline under backpressure")
-    with caplog.at_level(logging.WARNING, logger="mnemo.embed"):
+    with caplog.at_level(logging.WARNING, logger="keepclue.embed"):
         scheduler.schedule(memory.id)  # embeds on this (caller) thread
     assert any(
         record.levelno == logging.WARNING and "backpressure" in record.getMessage()
@@ -108,14 +108,14 @@ def test_worker_logs_embed_timing_off_the_caller_thread(tmp_path, caplog):
     scheduler = AsyncEmbeddingScheduler(HashEmbedder(), repo)
     scheduler.start()
     try:
-        with caplog.at_level(logging.INFO, logger="mnemo.embed"):
+        with caplog.at_level(logging.INFO, logger="keepclue.embed"):
             memory = _pending(repo, "log my timing")
             scheduler.schedule(memory.id)
             assert _wait(
                 lambda: any("embedded" in r.getMessage() for r in list(caplog.records))
             )
         record = next(r for r in caplog.records if "embedded" in r.getMessage())
-        assert record.threadName.startswith("mnemo-embed-")  # a worker, not the caller
+        assert record.threadName.startswith("keepclue-embed-")  # a worker, not the caller
     finally:
         scheduler.stop()
 
@@ -209,7 +209,7 @@ def test_worker_survives_a_store_error_during_embed_and_keeps_going(tmp_path, mo
     # A store op in _embed_one (here set_vector) raising once must NOT kill the worker: it
     # backs off, the item stays pending, and the next pass embeds it.
     monkeypatch.setattr(
-        "mnemo.adapters.embedding.async_embedding_scheduler._STORE_ERROR_BACKOFF", 0.01
+        "keepclue.adapters.embedding.async_embedding_scheduler._STORE_ERROR_BACKOFF", 0.01
     )
     repo = _repo(tmp_path)
     scheduler = AsyncEmbeddingScheduler(HashEmbedder(), _FlakyStore(repo, "set_vector"))
@@ -226,7 +226,7 @@ def test_worker_survives_a_store_error_during_embed_and_keeps_going(tmp_path, mo
 def test_worker_survives_a_store_error_during_claim_and_keeps_going(tmp_path, monkeypatch):
     # A store read in the claim scan (next_unembedded) raising once must NOT kill the worker.
     monkeypatch.setattr(
-        "mnemo.adapters.embedding.async_embedding_scheduler._STORE_ERROR_BACKOFF", 0.01
+        "keepclue.adapters.embedding.async_embedding_scheduler._STORE_ERROR_BACKOFF", 0.01
     )
     repo = _repo(tmp_path)
     scheduler = AsyncEmbeddingScheduler(HashEmbedder(), _FlakyStore(repo, "next_unembedded"))

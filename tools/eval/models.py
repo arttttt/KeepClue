@@ -1,6 +1,6 @@
 """Config-driven reranker registry for the eval: a model is a SPEC, built behind a uniform .rank.
 
-mnemo's chosen production reranker is bge-reranker-v2-m3 (the LoCoMo + MIRACL A/B winner; see the
+keepclue's chosen production reranker is bge-reranker-v2-m3 (the LoCoMo + MIRACL A/B winner; see the
 bench/reranker-selection memory) and is the only entry we run. ``build_reranker(name)`` keeps the
 RUNTIME abstracted (GGUF on Metal here) behind ``.rank(query, docs) -> scores``, so testing another
 model later is a single spec line — no runner changes, no new plumbing.

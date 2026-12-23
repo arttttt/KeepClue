@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from mnemo.application.token_budget import TokenBudget
+from keepclue.application.token_budget import TokenBudget
 
 
 class _Counter:

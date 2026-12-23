@@ -69,5 +69,8 @@ verbatim evidence. A generated answer can be wrong.
 confidence policy to decide when to rerank. Recall can use the same reranker when
 selecting evidence. Both stages operate on reads.
 
+`KEEPCLUE_GENERATOR` and `KEEPCLUE_RERANKER` also take a model file of your own, by its
+absolute path. Anything else names a Hugging Face repository.
+
 See [runtime settings](07-lifecycle-and-ram.md), the [generator experiments](research/generator-benchmark.md)
 and the [decision on consolidation](08-consolidation.md).

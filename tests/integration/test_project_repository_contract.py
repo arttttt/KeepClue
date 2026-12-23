@@ -1,14 +1,14 @@
 """Project registry contract, exercised against the SQLite backend (the sole store)."""
 import pytest
 
-from mnemo.domain.constants import GLOBAL_PROJECT
-from mnemo.domain.project import Project
+from keepclue.domain.constants import GLOBAL_PROJECT
+from keepclue.domain.project import Project
 
 
 def _sqlite(tmp_path):
     pytest.importorskip("sqlite_vec")
-    from mnemo.adapters.store.sqlite_connections import SqliteConnections
-    from mnemo.adapters.store.sqlite_project_repository import (
+    from keepclue.adapters.store.sqlite_connections import SqliteConnections
+    from keepclue.adapters.store.sqlite_project_repository import (
         SqliteProjectRepositoryImpl,
     )
 

@@ -1,8 +1,8 @@
 """What an agent sees on the MCP wire — pinned, so an SDK upgrade cannot change it silently.
 
 Every assertion is on the JSON a client receives (see ``tests.support.mcp_wire.wire``),
-over the real boundaries: a streamable-http client against `mnemo-service`, and a stdio
-client through the `mnemo-mcp` proxy in front of it.
+over the real boundaries: a streamable-http client against `keepclue-service`, and a stdio
+client through the `keepclue-mcp` connector in front of it.
 """
 import json
 import os
@@ -16,12 +16,12 @@ pytest.importorskip("mcp")
 pytest.importorskip("uvicorn")
 pytest.importorskip("sqlite_vec")
 
-from tests.support.mcp_wire import over_http, proxy_params, through_proxy, wire
+from tests.support.mcp_wire import connector_params, over_http, through_connector, wire
 
 _GOLDEN_TOOLS = Path(__file__).parent / "golden" / "mcp_tools.json"
 _DEFINITION_KEYS = ("name", "description", "inputSchema", "outputSchema", "annotations", "_meta")
 
-# Failing calls whose message mnemo writes. The agent reads it after the prefix
+# Failing calls whose message keepclue writes. The agent reads it after the prefix
 # "Error executing tool <name>: "; the envelope and the prefix are pinned exactly, the
 # message only by a phrase that identifies it — its wording belongs to the code that
 # raises it and is checked there. (The near-match case needs a registered "api" project.)
@@ -69,22 +69,22 @@ def _definitions(listed) -> dict:
 
 def test_tool_definitions_match_the_pinned_contract(service, tmp_path):
     """Names, descriptions, input/output schemas, annotations and _meta of every tool, as
-    listed over HTTP and through the proxy. Regenerate deliberately with
-    MNEMO_UPDATE_GOLDEN=1."""
+    listed over HTTP and through the connector. Regenerate deliberately with
+    UPDATE_GOLDEN=1."""
     host, port = service
     served = _definitions(_run(over_http, _url(host, port), lambda s: s.list_tools()))
-    relayed = _definitions(_run(through_proxy, host, port, tmp_path, lambda s: s.list_tools()))
+    relayed = _definitions(_run(through_connector, host, port, tmp_path, lambda s: s.list_tools()))
 
-    if os.environ.get("MNEMO_UPDATE_GOLDEN") == "1":
+    if os.environ.get("UPDATE_GOLDEN") == "1":
         _GOLDEN_TOOLS.write_text(
             json.dumps(served, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
         )
     assert served == json.loads(_GOLDEN_TOOLS.read_text(encoding="utf-8"))
-    assert relayed == served  # the proxy lists exactly what the service serves
+    assert relayed == served  # the connector lists exactly what the service serves
 
 
 def test_clients_on_the_2026_protocol_list_the_same_tools(service, tmp_path):
-    """A client that negotiates the 2026-07-28 protocol through the proxy gets the same
+    """A client that negotiates the 2026-07-28 protocol through the connector gets the same
     definitions — annotations and _meta included — as the pinned contract."""
     from mcp import Client
 
@@ -94,7 +94,7 @@ def test_clients_on_the_2026_protocol_list_the_same_tools(service, tmp_path):
         async with Client(target) as client:
             return client.protocol_version, await client.list_tools()
 
-    protocol, listed = _run(listed_by, proxy_params(host, port, tmp_path))
+    protocol, listed = _run(listed_by, connector_params(host, port, tmp_path))
     assert protocol == "2026-07-28"
     assert _definitions(listed) == json.loads(_GOLDEN_TOOLS.read_text(encoding="utf-8"))
 
@@ -115,7 +115,7 @@ def _structured(result: dict):
 
 def test_successful_results_carry_only_structured_content(service, tmp_path):
     """Object, list and empty-list results as the service serves them — and relayed
-    unchanged by the proxy."""
+    unchanged by the connector."""
     host, port = service
 
     async def write(session):
@@ -135,7 +135,7 @@ def test_successful_results_carry_only_structured_content(service, tmp_path):
 
     created = _run(over_http, _url(host, port), write)
     served = _run(over_http, _url(host, port), reads)
-    relayed = _run(through_proxy, host, port, tmp_path, reads)
+    relayed = _run(through_connector, host, port, tmp_path, reads)
     record, hits, empty = served
 
     assert _structured(created)["slug"] == "api"
@@ -147,13 +147,13 @@ def test_successful_results_carry_only_structured_content(service, tmp_path):
 
     assert _structured(empty) == {"result": []}
 
-    assert relayed == served  # the proxy relays successful results unchanged
+    assert relayed == served  # the connector relays successful results unchanged
 
 
 def test_every_answer_matches_the_schema_its_tool_publishes(service, tmp_path):
     """MCP clients built on the TypeScript SDK (Kimi Code, OpenCode) check each structured
     answer against the outputSchema the tool listed, and fail the call on a mismatch. Every
-    tool but recall (it needs a model) is called through the proxy and checked the same way."""
+    tool but recall (it needs a model) is called through the connector and checked the same way."""
     from jsonschema import validate
 
     host, port = service
@@ -177,7 +177,7 @@ def test_every_answer_matches_the_schema_its_tool_publishes(service, tmp_path):
         answers.append(("delete", wire(await session.call_tool("delete", {"ids": [head]}))))
         return schemas, answers
 
-    schemas, answers = _run(through_proxy, host, port, tmp_path, every_tool)
+    schemas, answers = _run(through_connector, host, port, tmp_path, every_tool)
 
     assert set(schemas) - {name for name, _ in answers} == {"recall"}
     assert all(schemas.values())  # every tool publishes an outputSchema
@@ -190,42 +190,42 @@ async def _server_identity(session) -> dict:
 
 
 def test_the_handshake_names_keepclue_and_its_version(service, tmp_path):
-    """Both the service and the proxy introduce themselves as KeepClue at its installed version."""
-    from mnemo.infrastructure.package_version import installed_version
+    """Both the service and the connector introduce themselves as KeepClue at its installed version."""
+    from keepclue.infrastructure.package_version import installed_version
 
     host, port = service
     expected = {"name": "keepclue", "version": installed_version()}
     assert _run(over_http, _url(host, port), _server_identity) == expected
-    assert _run(through_proxy, host, port, tmp_path, _server_identity) == expected
+    assert _run(through_connector, host, port, tmp_path, _server_identity) == expected
 
 
 async def _instructions(session) -> str | None:
     return session.instructions
 
 
-def test_the_agent_is_told_when_to_use_mnemo(service, tmp_path):
+def test_the_agent_is_told_when_to_use_keepclue(service, tmp_path):
     """Clients that load tools on demand show the model the server instructions up front.
-    The proxy answers the handshake itself, so it must send them as the service does — on
+    The connector answers the handshake itself, so it must send them as the service does — on
     the earlier handshake and on the 2026-07-28 protocol alike."""
     from mcp import Client
 
-    from mnemo.adapters.mcp.instructions import SERVER_INSTRUCTIONS
+    from keepclue.adapters.mcp.instructions import SERVER_INSTRUCTIONS
 
     host, port = service
     assert _run(over_http, _url(host, port), _instructions) == SERVER_INSTRUCTIONS
-    assert _run(through_proxy, host, port, tmp_path, _instructions) == SERVER_INSTRUCTIONS
+    assert _run(through_connector, host, port, tmp_path, _instructions) == SERVER_INSTRUCTIONS
 
     async def instructions_seen_by(target):
         async with Client(target) as client:
             return client.protocol_version, client.instructions
 
-    for target in (_url(host, port), proxy_params(host, port, tmp_path)):
+    for target in (_url(host, port), connector_params(host, port, tmp_path)):
         assert _run(instructions_seen_by, target) == ("2026-07-28", SERVER_INSTRUCTIONS), target
 
 
 def test_tool_failures_reach_the_agent_as_readable_errors(service, tmp_path):
     """A failing call is a tool result the agent can read — isError plus the exact message —
-    whether it comes straight from the service or through the proxy."""
+    whether it comes straight from the service or through the connector."""
     host, port = service
     _run(over_http, _url(host, port), lambda s: s.call_tool("create_project", {"name": "api"}))
 
@@ -235,7 +235,7 @@ def test_tool_failures_reach_the_agent_as_readable_errors(service, tmp_path):
         return [wire(await session.call_tool(name, args)) for name, args in calls]
 
     served = _run(over_http, _url(host, port), failing_calls)
-    relayed = _run(through_proxy, host, port, tmp_path, failing_calls)
+    relayed = _run(through_connector, host, port, tmp_path, failing_calls)
 
     for (name, args, phrase), result in zip(_TOOL_FAILURES, served):
         assert set(result) == {"content", "isError"} and result["isError"] is True, (name, args)
@@ -249,11 +249,11 @@ def test_tool_failures_reach_the_agent_as_readable_errors(service, tmp_path):
     assert set(bad_argument) == {"content", "isError"} and bad_argument["isError"] is True
     (block,) = bad_argument["content"]
     assert block["type"] == "text" and block["text"].startswith(_BAD_ARGUMENT_HEAD)
-    assert relayed == served  # the proxy relays every failure verbatim
+    assert relayed == served  # the connector relays every failure verbatim
 
 
 def test_clients_on_the_2026_protocol_read_tool_failures_the_same_way(service, tmp_path):
-    """The service and the proxy also serve clients that negotiate the 2026-07-28 protocol
+    """The service and the connector also serve clients that negotiate the 2026-07-28 protocol
     (the handshake the other tests use is the earlier one); a tool failure reaches them as
     the same readable error."""
     from mcp import Client
@@ -265,7 +265,7 @@ def test_clients_on_the_2026_protocol_read_tool_failures_the_same_way(service, t
             result = wire(await client.call_tool("search", {"query": "x"}))
             return client.protocol_version, result
 
-    for target in (_url(host, port), proxy_params(host, port, tmp_path)):
+    for target in (_url(host, port), connector_params(host, port, tmp_path)):
         protocol, result = _run(failure_seen_by, target)
         assert protocol == "2026-07-28", target
         assert result["isError"] is True and "structuredContent" not in result
@@ -276,8 +276,8 @@ def test_clients_on_the_2026_protocol_read_tool_failures_the_same_way(service, t
         )
 
 
-def test_proxy_reports_a_failed_forward_as_a_tool_error(tmp_path):
-    """The service port accepts and drops every connection: the proxy sees a live service
+def test_connector_reports_a_failed_forward_as_a_tool_error(tmp_path):
+    """The service port accepts and drops every connection: the connector sees a live service
     (so it does not spawn one) but each forward fails. The agent must still get a tool
     result it can read, not a protocol-level error."""
     listener = socket.socket()
@@ -300,7 +300,7 @@ def test_proxy_reports_a_failed_forward_as_a_tool_error(tmp_path):
     dropper.start()
     try:
         result = wire(_run(
-            through_proxy, "127.0.0.1", listener.getsockname()[1], tmp_path / "data",
+            through_connector, "127.0.0.1", listener.getsockname()[1], tmp_path / "data",
             lambda s: s.call_tool("search", {"query": "x", "scope": "all"}),
         ))
     finally:
@@ -313,11 +313,11 @@ def test_proxy_reports_a_failed_forward_as_a_tool_error(tmp_path):
     assert block["type"] == "text" and block["text"]
 
 
-def test_proxy_relays_a_result_larger_than_one_mebibyte(service, tmp_path):
-    """browse(limit=100) over large memories is one response well over 1 MiB; the proxy must
+def test_connector_relays_a_result_larger_than_one_mebibyte(service, tmp_path):
+    """browse(limit=100) over large memories is one response well over 1 MiB; the connector must
     relay it whole rather than fail on the size."""
-    from mnemo.adapters.embedding.hash_embedder import HashEmbedder
-    from mnemo.domain.memory import Memory
+    from keepclue.adapters.embedding.hash_embedder import HashEmbedder
+    from keepclue.domain.memory import Memory
     from tests.support.sqlite_store import opened_store
 
     host, port = service
@@ -328,7 +328,7 @@ def test_proxy_relays_a_result_larger_than_one_mebibyte(service, tmp_path):
             repo.add(Memory.create(content, project="api"), embedder.encode(content))
 
     result = wire(_run(
-        through_proxy, host, port, tmp_path,
+        through_connector, host, port, tmp_path,
         lambda s: s.call_tool("browse", {"project": "api", "limit": 100}),
     ))
 

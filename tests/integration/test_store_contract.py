@@ -3,11 +3,11 @@ FTS5) backend — the sole store. Offline and light; skipped where `sqlite-vec` 
 """
 import pytest
 
-from mnemo.adapters.embedding.hash_embedder import HashEmbedder
-from mnemo.application.fusion.fuser import Fuser
-from mnemo.application.retrieval import Retrieval
-from mnemo.application.search_criteria import SearchCriteria
-from mnemo.domain.memory import Memory
+from keepclue.adapters.embedding.hash_embedder import HashEmbedder
+from keepclue.application.fusion.fuser import Fuser
+from keepclue.application.retrieval import Retrieval
+from keepclue.application.search_criteria import SearchCriteria
+from keepclue.domain.memory import Memory
 from tests.support.sqlite_store import open_store
 
 _ALL = SearchCriteria(scope="all")
@@ -348,7 +348,7 @@ def test_delete_chunks_id_lists_over_the_parameter_cap(open_repo, embedder, monk
     # More ids than SQLite's per-statement parameter cap must be chunked, not sent as one
     # IN (...) that raises "too many SQL variables". Force a tiny cap so a few ids span
     # several chunks, and assert the returned count is summed across them.
-    monkeypatch.setattr("mnemo.adapters.store.sqlite_vec_repository._DELETE_BATCH", 2)
+    monkeypatch.setattr("keepclue.adapters.store.sqlite_vec_repository._DELETE_BATCH", 2)
     repo = open_repo()
     ids = [_store(repo, embedder, f"note {i}", project="api").id for i in range(5)]
 

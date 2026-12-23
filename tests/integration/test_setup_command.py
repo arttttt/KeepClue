@@ -1,4 +1,4 @@
-"""The `mnemo setup` command end to end through the real CLI app.
+"""The `keepclue setup` command end to end through the real CLI app.
 
 CLI-client detection is neutralized (which -> None) so these never invoke a real
 client binary that happens to be installed; only the file-based clients (whose
@@ -10,7 +10,7 @@ import shutil
 import pytest
 from typer.testing import CliRunner
 
-from mnemo.adapters.cli.app import app
+from keepclue.adapters.cli.app import app
 
 
 def test_setup_wires_a_named_file_client(tmp_path, monkeypatch):

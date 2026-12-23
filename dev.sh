@@ -20,6 +20,7 @@ cmd_install() {
   require_uv
   uv venv
   uv pip install -e ".[dev]"
+  cmd_connector
   echo
   echo "Installed (editable: default runtime + dev)."
 }
@@ -29,11 +30,28 @@ cmd_update() {
   # then stop the shared service so it respawns on demand with the new code.
   require_uv
   uv pip install -e ".[dev]"
+  cmd_connector
   cmd_stop
+}
+
+cmd_connector() {
+  # Runs after the Python install: replacing an older one removes the commands it had.
+  command -v cargo >/dev/null 2>&1 || {
+    echo "error: 'cargo' not found — install Rust: https://rustup.rs/" >&2
+    return 1
+  }
+  cargo build --release --locked --manifest-path connector/Cargo.toml \
+    --target-dir connector/target || return 1
+  # Removed first, so that connectors already running keep the file they started from.
+  rm -f "$VENV/bin/keepclue-mcp" "$VENV/bin/mnemo-mcp"
+  cp connector/target/release/keepclue-mcp "$VENV/bin/keepclue-mcp"
+  ln -s keepclue-mcp "$VENV/bin/mnemo-mcp"
 }
 
 cmd_test() {
   require_uv
+  # The tests run the program in .venv, which may be older than its source.
+  cmd_connector || return 1
   uv run pytest "$@"
 }
 
@@ -53,7 +71,7 @@ cmd_demo() {
     echo "--- store ---"
     uv run keepclue create-project demo
     uv run keepclue store "Use JWT with refresh rotation; httpOnly cookies" --type decision --project demo
-    uv run mnemo store "Always confirm destructive DB operations" --type rule --scope global
+    uv run keepclue store "Always confirm destructive DB operations" --type rule --scope global
     echo "--- search (project + global) ---"
     uv run keepclue search "destructive operations" --project demo
     echo "--- stats ---"
@@ -71,15 +89,15 @@ cmd_mcp() {
 cmd_stop() {
   pid_file="$(dirname "$DATA_DIR")/run/service.pid"
   if [ -f "$pid_file" ] && kill "$(cat "$pid_file")" 2>/dev/null; then
-    echo "Stopped mnemo-service (pid $(cat "$pid_file"))."
+    echo "Stopped keepclue-service (pid $(cat "$pid_file"))."
     rm -f "$pid_file"
   else
-    echo "No running mnemo-service."
+    echo "No running keepclue-service."
   fi
 }
 
 cmd_clean() {
-  rm -rf "$VENV" build dist .pytest_cache ./*.egg-info src/*.egg-info
+  rm -rf "$VENV" build dist connector/target .pytest_cache ./*.egg-info src/*.egg-info
   find . -type d -name __pycache__ -prune -exec rm -rf {} +
   echo "Removed venv, caches and build artifacts."
 }
@@ -98,7 +116,7 @@ print_menu() {
   KeepClue dev helper
   ----------------
   1) install        create .venv + editable install (dev + embed)
-  2) update         reinstall deps + stop service (no git, no tests)
+  2) update         reinstall deps, rebuild connector, stop service (no git, no tests)
   3) test           run the test suite (offline)
   4) test (heavy)   real-embedder tests (downloads model)
   5) demo           quick offline CLI demo
@@ -106,6 +124,7 @@ print_menu() {
   7) stop           stop the running KeepClue service
   8) clean          remove .venv, caches, build artifacts
   9) purge-data     delete memory data ($DATA_DIR)  [destructive]
+  10) connector     build the connector and put it into .venv
   0) quit
 EOF
 }
@@ -121,6 +140,7 @@ dispatch() {
     7 | stop) cmd_stop ;;
     8 | clean) cmd_clean ;;
     9 | purge-data | purge_data) cmd_purge_data ;;
+    10 | connector) cmd_connector ;;
     *) echo "invalid choice: $1" >&2; return 1 ;;
   esac
 }

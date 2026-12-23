@@ -13,18 +13,18 @@ pytest.importorskip("sqlite_vec")
 import sqlite_vec
 from sqlite_vec import serialize_float32
 
-from mnemo.adapters.embedding.hash_embedder import HashEmbedder
-from mnemo.adapters.store.sqlite_connections import SqliteConnections
-from mnemo.adapters.store.sqlite_project_repository import SqliteProjectRepositoryImpl
-from mnemo.adapters.store.sqlite_vec_repository import (
+from keepclue.adapters.embedding.hash_embedder import HashEmbedder
+from keepclue.adapters.store.sqlite_connections import SqliteConnections
+from keepclue.adapters.store.sqlite_project_repository import SqliteProjectRepositoryImpl
+from keepclue.adapters.store.sqlite_vec_repository import (
     SqliteRepositoryImpl,
     _FTS_STATEMENT,
     _INDEX_STATEMENTS,
     _TRIGGER_STATEMENTS,
     _create_table_sql,
 )
-from mnemo.domain.memory import Memory
-from mnemo.infrastructure.migrations import (
+from keepclue.domain.memory import Memory
+from keepclue.infrastructure.migrations import (
     add_project_foreign_keys,
     drop_links_table,
     remap_retired_memory_types,
@@ -98,8 +98,8 @@ def test_migration_adds_fks_seeds_registry_and_preserves_data(tmp_path):
     assert repo.pending_count() == 0
     assert repo.has_vector("m-api") is True
     # FTS index was rebuilt — a still-stored token is lexically findable
-    from mnemo.application.retrieval import Retrieval
-    from mnemo.application.search_criteria import SearchCriteria
+    from keepclue.application.retrieval import Retrieval
+    from keepclue.application.search_criteria import SearchCriteria
     channels = repo.retrieve_channels(
         Retrieval(criteria=SearchCriteria(scope="all"), limit=5, text="zzqqx",
                   vector=embedder.encode("zzqqx"))

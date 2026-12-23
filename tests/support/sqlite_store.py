@@ -32,17 +32,17 @@ def opened_store(tmp_path, dim, projects=()):
 
 def _connections(tmp_path):
     pytest.importorskip("sqlite_vec")
-    from mnemo.adapters.store.sqlite_connections import SqliteConnections
+    from keepclue.adapters.store.sqlite_connections import SqliteConnections
 
     return SqliteConnections(str(tmp_path / "memory.db"))
 
 
 def _build(conns, dim, projects):
-    from mnemo.adapters.store.sqlite_project_repository import (
+    from keepclue.adapters.store.sqlite_project_repository import (
         SqliteProjectRepositoryImpl,
     )
-    from mnemo.adapters.store.sqlite_vec_repository import SqliteRepositoryImpl
-    from mnemo.domain.project import Project
+    from keepclue.adapters.store.sqlite_vec_repository import SqliteRepositoryImpl
+    from keepclue.domain.project import Project
 
     registry = SqliteProjectRepositoryImpl(conns)  # creates `projects` first
     for slug in projects:

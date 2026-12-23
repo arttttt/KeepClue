@@ -1,4 +1,4 @@
-"""Client-side plumbing for tests that drive mnemo over real MCP transports.
+"""Client-side plumbing for tests that drive KeepClue over real MCP transports.
 
 Assertions compare :func:`wire` — the JSON an MCP client receives (camelCase keys, unset
 fields omitted) — so the same expectations hold whichever MCP SDK version is underneath.
@@ -8,29 +8,32 @@ from __future__ import annotations
 
 import json
 import os
-import sys
+import sysconfig
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[2] / "src"
 
+# The connector as an agent starts it: the command installed next to this interpreter.
+CONNECTOR = str(Path(sysconfig.get_path("scripts")) / "keepclue-mcp")
+
 
 def answer_text(result) -> str:
     """What the agent reads from a tool result: its structured answer as JSON, or the text
-    of an error (mnemo sends no text copy of a structured answer)."""
+    of an error (KeepClue sends no text copy of a structured answer)."""
     if result.structured_content is not None:
         return json.dumps(result.structured_content, ensure_ascii=False)
     return " ".join(getattr(block, "text", "") or "" for block in result.content)
 
 
 def service_env(host: str, port: int, data_dir) -> dict:
-    """Env for a `mnemo-service` / `mnemo-mcp` subprocess (offline: SQLite + hash embedder)."""
+    """Env for a service or connector subprocess (offline: SQLite + hash embedder)."""
     return {
         **os.environ,
         "PYTHONPATH": str(SRC),
-        "MNEMO_EMBEDDER": "hash",
-        "MNEMO_DATA_DIR": str(data_dir),
-        "MNEMO_HOST": host,
-        "MNEMO_PORT": str(port),
+        "KEEPCLUE_EMBEDDER": "hash",
+        "KEEPCLUE_DATA_DIR": str(data_dir),
+        "KEEPCLUE_HOST": host,
+        "KEEPCLUE_PORT": str(port),
     }
 
 
@@ -52,24 +55,23 @@ async def over_http(url: str, act):
             return await act(session)
 
 
-def proxy_params(host: str, port: int, data_dir):
-    """How a stdio MCP client launches a `mnemo-mcp` proxy pointed at ``host:port``."""
+def connector_params(host: str, port: int, data_dir):
+    """How a stdio MCP client launches a connector pointed at ``host:port``."""
     from mcp.client.stdio import StdioServerParameters
 
     return StdioServerParameters(
-        command=sys.executable,
-        args=["-c", "from mnemo.adapters.mcp.proxy import main; main()"],
+        command=CONNECTOR,
         env=service_env(host, port, data_dir),
     )
 
 
-async def through_proxy(host: str, port: int, data_dir, act):
-    """Run ``act(session)`` in one stdio client session through a `mnemo-mcp` proxy process
+async def through_connector(host: str, port: int, data_dir, act):
+    """Run ``act(session)`` in one stdio client session through a connector process
     pointed at ``host:port``."""
     from mcp.client.session import ClientSession
     from mcp.client.stdio import stdio_client
 
-    async with stdio_client(proxy_params(host, port, data_dir)) as (read, write):
+    async with stdio_client(connector_params(host, port, data_dir)) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
             return await act(session)

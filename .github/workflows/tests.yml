@@ -62,7 +62,7 @@ jobs:
       # Compiling llama-cpp-python is the one slow part of a cold install; every other
       # dependency downloads as a wheel in seconds. So the uv cache is keyed on that package's
       # version and its build flags rather than on uv.lock, which changes with every release
-      # of mnemo itself and would otherwise recompile it on each such pull request.
+      # of KeepClue itself and would otherwise recompile it on each such pull request.
       - name: Read the compiled package's version
         id: compiled
         shell: bash
@@ -81,14 +81,22 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked --extra dev
 
+      # After the sync, which would remove the program. The runners come with Rust.
+      - name: Test and build the connector
+        shell: bash
+        run: |
+          cargo test --locked --manifest-path connector/Cargo.toml
+          ./dev.sh connector
+          if [ "$RUNNER_OS" = macOS ]; then codesign --verify .venv/bin/keepclue-mcp; fi
+
       # The whole suite runs on Linux x86_64. The other platforms repeat only what depends on
-      # the system: processes, signals and file locks. The default pytest options deselect the
-      # heavy tests that download model weights.
+      # the system: processes, signals, file locks and memory. The default pytest options
+      # deselect the heavy tests that download model weights.
       - name: Run tests
         shell: bash # runs with -o pipefail, so pytest's exit status survives the tee
         env:
           COLUMNS: "250" # keep pytest's one-line failure summaries from being cut short
-          TESTS: ${{ endsWith(matrix.target, 'arm64') && 'tests/integration/test_idle_exit.py tests/integration/test_launcher.py tests/integration/test_service_control.py' || '' }}
+          TESTS: ${{ endsWith(matrix.target, 'arm64') && 'tests/integration/test_connector_failures.py tests/integration/test_idle_exit.py tests/integration/test_launcher.py tests/integration/test_service_control.py' || '' }}
         run: |
           # shellcheck disable=SC2086 # a list of files, or nothing for the whole suite
           uv run --locked --extra dev pytest $TESTS 2>&1 | tee pytest.log
@@ -126,16 +134,16 @@ jobs:
         if: matrix.target
         shell: bash
         env:
-          MNEMO_TEST_ARCHIVE: ${{ github.workspace }}/dist/mnemo-${{ matrix.target }}.tar.gz
-          MNEMO_TEST_PREVIOUS_ARCHIVE: ${{ runner.temp }}/mnemo-2026.12.18.tar.gz
+          TEST_ARCHIVE: ${{ github.workspace }}/dist/mnemo-${{ matrix.target }}.tar.gz
+          TEST_PREVIOUS_ARCHIVE: ${{ runner.temp }}/mnemo-2026.12.18.tar.gz
         run: |
           # Exercise the actual pre-rename installer. The test verifies pinned SHA-256
           # digests before using any files from this release.
           curl -fsSL --retry 3 --max-time 180 \
-            "https://github.com/arttttt/mnemo/releases/download/2026.12.18/$(basename "$MNEMO_TEST_ARCHIVE")" \
-            -o "$MNEMO_TEST_PREVIOUS_ARCHIVE"
-          MNEMO_TEST_VERSION=$(uv version --short --frozen)
-          export MNEMO_TEST_VERSION
+            "https://github.com/arttttt/mnemo/releases/download/2026.12.18/$(basename "$TEST_ARCHIVE")" \
+            -o "$TEST_PREVIOUS_ARCHIVE"
+          TEST_VERSION=$(uv version --short --frozen)
+          export TEST_VERSION
           uv run --locked --extra dev pytest -q tests/integration/test_installer.py
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -1,5 +1,5 @@
 [project]
-name = "mnemo"
+name = "keepclue"
 version = "0.0.0.dev0"
 description = "Local-first memory for AI coding agents — typed, deterministic, project-scoped"
 readme = "README.md"
@@ -7,7 +7,7 @@ license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = [
-    "mcp>=2.3.0,<3",           # MCP server, stdio proxy and client (MCPServer API)
+    "mcp>=2.3.0,<3",           # the service's MCP server (MCPServer API)
     "pydantic>=2.12",          # tool-parameter schemas (Field) on the MCP surface
     "typing-extensions>=4.12", # TypedDict/NotRequired for MCP answers (pydantic needs them before 3.12)
     "anyio>=4.10",             # the MCP layer's event loop and its one-call-at-a-time slot
@@ -24,20 +24,20 @@ dependencies = [
 dev = ["pytest>=8.0"]
 
 [project.scripts]
-keepclue = "mnemo.adapters.cli.app:main"
-keepclue-mcp = "mnemo.adapters.mcp.proxy:main"
-keepclue-service = "mnemo.adapters.mcp.service:main"
+keepclue = "keepclue.adapters.cli.app:main"
+# keepclue-mcp, the connector, is the Rust program in connector/ (see ./dev.sh connector).
+keepclue-service = "keepclue.adapters.mcp.service:main"
+keepclue-launcher = "keepclue.adapters.mcp.launcher_cli:main" # internal: run by the connector
 # TODO(KeepClue): remove legacy entry points after two transition releases.
-mnemo = "mnemo.adapters.cli.app:main"
-mnemo-mcp = "mnemo.adapters.mcp.proxy:main"
-mnemo-service = "mnemo.adapters.mcp.service:main"
+mnemo = "keepclue.adapters.cli.app:main"
+mnemo-service = "keepclue.adapters.mcp.service:main"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/mnemo", "src/llmkit"]
+packages = ["src/keepclue", "src/llmkit"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src", "."]  # "." so tests can import shared doubles from tests/fakes

@@ -1,5 +1,5 @@
 """The shared near-match helper used by the project gate and get's not-found errors."""
-from mnemo.application.near_match import did_you_mean, near_matches
+from keepclue.application.near_match import did_you_mean, near_matches
 
 
 def test_near_matches_returns_the_closest_candidate_first():

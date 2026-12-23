@@ -50,14 +50,19 @@ are skipped. A new CI run on `main` cancels the previous automatic run on that
 branch. Updating, closing or merging a pull request cancels any checks still
 running for that PR. Manual tests and release builds run independently of these
 automatic checks. Each job installs locked dependencies
-with `uv sync --locked --extra dev` and runs `uv run --locked --extra dev pytest`.
+with `uv sync --locked --extra dev`, tests and builds the connector, and runs
+`uv run --locked --extra dev pytest`.
+
+The connector's own tests run with `cargo test --manifest-path connector/Cargo.toml`.
+The Python tests drive the program installed at `.venv/bin/keepclue-mcp`, so run
+`./dev.sh connector` after changing it.
 
 | Runner | Managed Python | Tests | Actions artifact |
 |---|---|---|---|
 | Ubuntu 24.04 x86-64 | 3.10 | Whole suite | None, source compatibility only |
 | Ubuntu 24.04 x86-64 | 3.13 | Whole suite | `mnemo-linux-x86_64` |
-| Ubuntu 24.04 ARM64 | 3.13 | Processes, signals and locks | `mnemo-linux-arm64` |
-| macOS 15 Apple Silicon | 3.13 | Processes, signals and locks | `mnemo-macos-arm64` |
+| Ubuntu 24.04 ARM64 | 3.13 | Processes, signals, locks and memory | `mnemo-linux-arm64` |
+| macOS 15 Apple Silicon | 3.13 | Processes, signals, locks and memory | `mnemo-macos-arm64` |
 
 The macOS job runs only for a release and when the tests workflow is started by hand,
 because GitHub's macOS runners have a long queue. Start it by hand for a change that

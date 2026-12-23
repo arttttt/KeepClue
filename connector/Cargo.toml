@@ -1,0 +1,35 @@
+[package]
+name = "keepclue-connector"
+description = "The per-agent stdio connector to the shared KeepClue service"
+version = "0.0.0" # not shown anywhere: the connector reports the version of the Python package
+edition = "2024"
+rust-version = "1.89" # std file locks
+license = "Apache-2.0"
+publish = false
+
+[[bin]]
+name = "keepclue-mcp"
+path = "src/main.rs"
+
+[dependencies]
+bytes = "1"
+dlmalloc = { version = "0.2", features = ["global"] }
+http-body-util = "0.1"
+hyper = { version = "1", features = ["client", "http1"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt", "sync", "time"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+# One copy runs per agent, dozens at a time: size and memory matter more than speed.
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

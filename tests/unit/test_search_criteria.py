@@ -1,7 +1,7 @@
 """SearchCriteria invariants — a project-scoped search must name its project."""
 import pytest
 
-from mnemo.application.search_criteria import SearchCriteria
+from keepclue.application.search_criteria import SearchCriteria
 
 
 def test_project_scope_without_a_project_is_rejected():
@@ -49,7 +49,7 @@ def test_created_after_naive_input_is_taken_as_utc():
 
 
 def test_created_after_filters_by_instant_not_by_string():
-    from mnemo.domain.memory import Memory
+    from keepclue.domain.memory import Memory
 
     memory = Memory.create("note", project="api")
     memory.created_at = "2026-06-19T10:00:00+00:00"  # 10:00 UTC

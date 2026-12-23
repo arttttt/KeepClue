@@ -8,13 +8,13 @@ import pytest
 
 pytest.importorskip("sqlite_vec")
 
-from mnemo.adapters.embedding.hash_embedder import HashEmbedder
-from mnemo.application.fusion.fuser import Fuser
-from mnemo.application.results.search_result import SearchResult
-from mnemo.application.search.builder import build_search_pipeline
-from mnemo.application.search.request import SearchRequest
-from mnemo.application.search_criteria import SearchCriteria
-from mnemo.domain.memory import Memory
+from keepclue.adapters.embedding.hash_embedder import HashEmbedder
+from keepclue.application.fusion.fuser import Fuser
+from keepclue.application.results.search_result import SearchResult
+from keepclue.application.search.builder import build_search_pipeline
+from keepclue.application.search.request import SearchRequest
+from keepclue.application.search_criteria import SearchCriteria
+from keepclue.domain.memory import Memory
 from tests.support.sqlite_store import open_store
 
 

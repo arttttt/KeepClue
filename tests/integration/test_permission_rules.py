@@ -8,12 +8,12 @@ import json
 
 import pytest
 
-from mnemo.adapters.setup.claude_permission_rules import ClaudePermissionRules
-from mnemo.adapters.setup.client_registry import build_installers
-from mnemo.adapters.setup.install_result import InstallResult
-from mnemo.adapters.setup.opencode_permission_rules import ALREADY_ALLOWED, OpencodePermissionRules
-from mnemo.adapters.setup.permission_rules import ADDED, PRESENT, RulesNotWritten
-from mnemo.adapters.setup.with_permission_rules import WithPermissionRules
+from keepclue.adapters.setup.claude_permission_rules import ClaudePermissionRules
+from keepclue.adapters.setup.client_registry import build_installers
+from keepclue.adapters.setup.install_result import InstallResult
+from keepclue.adapters.setup.opencode_permission_rules import ALREADY_ALLOWED, OpencodePermissionRules
+from keepclue.adapters.setup.permission_rules import ADDED, PRESENT, RulesNotWritten
+from keepclue.adapters.setup.with_permission_rules import WithPermissionRules
 
 
 def _snapshot(path):
@@ -100,7 +100,7 @@ def test_claude_settings_follow_claude_config_dir(tmp_path):
     claude = next(
         installer
         for installer in build_installers(
-            connector_argv=["/opt/bin/mnemo-mcp"], runner=_Runner(0), home=tmp_path,
+            connector_argv=["/opt/bin/keepclue-mcp"], runner=_Runner(0), home=tmp_path,
             env={"CLAUDE_CONFIG_DIR": str(custom)},
         )
         if installer.name == "claude-code"
@@ -132,7 +132,7 @@ def test_opencode_rules_go_last_and_keep_everything_else(tmp_path):
     config = tmp_path / "opencode.json"
     config.write_text(json.dumps({
         "$schema": "https://opencode.ai/config.json",
-        "mcp": {"mnemo": {"type": "local", "command": ["mnemo-mcp"], "enabled": True}},
+        "mcp": {"mnemo": {"type": "local", "command": ["keepclue-mcp"], "enabled": True}},
         "permission": {"mnemo_delete*": "ask", "edit": "ask", "*": "ask", "mnemo_*": "allow"},
     }))
 
@@ -140,7 +140,7 @@ def test_opencode_rules_go_last_and_keep_everything_else(tmp_path):
 
     data = json.loads(config.read_text())
     assert data["$schema"] == "https://opencode.ai/config.json"
-    assert data["mcp"] == {"mnemo": {"type": "local", "command": ["mnemo-mcp"], "enabled": True}}
+    assert data["mcp"] == {"mnemo": {"type": "local", "command": ["keepclue-mcp"], "enabled": True}}
     assert list(data["permission"].items()) == [("edit", "ask"), ("*", "ask"), *_OPENCODE_KEYS]
 
 
@@ -285,7 +285,7 @@ def test_opencode_setup_wires_the_server_and_its_rules_in_one_file(tmp_path):
     opencode = next(
         installer
         for installer in build_installers(
-            connector_argv=["/opt/bin/mnemo-mcp"], runner=_Runner(0), home=tmp_path, env={},
+            connector_argv=["/opt/bin/keepclue-mcp"], runner=_Runner(0), home=tmp_path, env={},
         )
         if installer.name == "opencode"
     )
@@ -295,7 +295,7 @@ def test_opencode_setup_wires_the_server_and_its_rules_in_one_file(tmp_path):
     config = tmp_path / ".config" / "opencode" / "opencode.json"
     assert result.status == "ok" and result.message == ADDED
     data = json.loads(config.read_text())
-    assert data["mcp"]["mnemo"]["command"] == ["/opt/bin/mnemo-mcp"]
+    assert data["mcp"]["mnemo"]["command"] == ["/opt/bin/keepclue-mcp"]
     assert list(data["permission"].items()) == _OPENCODE_KEYS
 
 
@@ -353,7 +353,7 @@ def test_a_file_that_holds_the_server_and_the_rules_is_named_once(tmp_path):
 
 
 def test_a_client_that_is_not_installed_gets_no_config_created(tmp_path):
-    # `mnemo setup claude-code` on a machine without Claude Code: the `claude` binary is
+    # `keepclue setup claude-code` on a machine without Claude Code: the `claude` binary is
     # missing, and ~/.claude/settings.json must not be created for it.
     settings = tmp_path / ".claude" / "settings.json"
     missing = _Installer("failed", "`claude` exited with 127", installed=False)

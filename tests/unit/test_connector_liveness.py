@@ -10,7 +10,7 @@ import errno
 import os
 from pathlib import Path
 
-from mnemo.adapters.mcp.connector_liveness import ConnectorLiveness
+from keepclue.adapters.mcp.connector_liveness import ConnectorLiveness
 
 
 def test_missing_dir_is_zero(tmp_path):

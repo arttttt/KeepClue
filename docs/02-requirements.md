@@ -67,7 +67,7 @@ Notation: **MUST** — required for v1, **SHOULD** — desirable, **MAY** — op
 - **NFR‑7 (MUST).** No permanently running Docker daemon. Storage is embedded (in‑process).
 - **NFR‑8 (MUST).** Minimal‑necessary footprint, not a fixed budget. The heavy parts (embedder + store) load
   **once** in the shared service — total `S + c·N` for N agents, not `S·N` (the connectors are thin). The shared
-  service leaves ~0 resident when **no** agent is connected; while an agent works, its connector (tens of MB, in
+  service leaves ~0 resident when **no** agent is connected; while an agent works, its connector (a few MB, in
   the agent's own process tree) lives with it. No hard ceiling — once local LLMs run they dominate the machine;
   KeepClue's job is to add the minimum, not to hit a number.
 - **NFR‑9 (MUST).** Load the generator on demand for recall and release it afterwards.

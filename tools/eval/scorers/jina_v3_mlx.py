@@ -2,7 +2,7 @@
 """Score dumped candidates with jina-reranker-v3 (MLX / Metal GPU).
 
 Runs in the ISOLATED mlx venv — imports only stdlib + Jina's bundled `rerank.py` (mlx-lm) +
-tools.eval.metrics (pure, no mnemo). Reports the same top-1 A/B as the in-process backends.
+tools.eval.metrics (pure, no keepclue). Reports the same top-1 A/B as the in-process backends.
 
     <mlxvenv>/bin/python -m tools.eval.scorers.jina_v3_mlx \
         --model-dir <jina-v3-mlx> --candidates tools/results/candidates.json

@@ -8,20 +8,19 @@ of llmkit runs without it.
 from __future__ import annotations
 
 import logging
-import os
 import time
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 from llmkit.runtime._stats import current_rss_mb, peak_rss_mb
+from llmkit.runtime.gguf_file import resolve_gguf
 
 _log = logging.getLogger("llmkit.llama")
 
 
 @dataclass(frozen=True)
 class GgufSource:
-    model: str                      # a local GGUF path, or a HF repo id to download from
+    model: str                      # an absolute GGUF path, or a HF repo id to download from
     filename: str = "*q4_k_m.gguf"  # glob within the repo (ignored for a local path)
     revision: str | None = None     # immutable HF revision; ignored for a local path
     context_tokens: int = 4096
@@ -46,27 +45,15 @@ class LlamaCppRuntime:
             from llama_cpp import Llama
         except ImportError as exc:
             raise RuntimeError(
-                "llama-cpp-python is a required mnemo dependency but is not importable — "
-                "reinstall mnemo"
+                "llama-cpp-python is a required KeepClue dependency but is not importable — "
+                "reinstall KeepClue"
             ) from exc
 
         src = self._source
         started = time.monotonic()
-        if os.path.exists(src.model):
-            model_path = src.model
-        else:
-            from llmkit.runtime.hf_cache import resolve_snapshot
-
-            local = resolve_snapshot(
-                src.model,
-                revision=src.revision,
-                cache_dir=self._cache_dir,
-                allow_patterns=[src.filename],
-            )
-            matches = sorted(Path(local).glob(src.filename))
-            if not matches:
-                raise RuntimeError(f"no file matching {src.filename!r} in {src.model}")
-            model_path = str(matches[0])
+        model_path = resolve_gguf(
+            src.model, src.filename, revision=src.revision, cache_dir=self._cache_dir
+        )
         self._llama = Llama(
             model_path=model_path, n_ctx=src.context_tokens,
             n_gpu_layers=-1, verbose=False,  # offload to Metal when present, else CPU

@@ -4,10 +4,10 @@ alone, 0.5 = equal RRF) and a tuned default whose job is to keep dense leading W
 strong lexical match."""
 from __future__ import annotations
 
-from mnemo.application.fusion.fuser import Fuser
-from mnemo.application.fusion.results import ChannelResults
-from mnemo.application.scored_memory import ScoredMemory
-from mnemo.domain.memory import Memory
+from keepclue.application.fusion.fuser import Fuser
+from keepclue.application.fusion.results import ChannelResults
+from keepclue.application.scored_memory import ScoredMemory
+from keepclue.domain.memory import Memory
 
 
 def _hit(memory_id: str, score: float) -> ScoredMemory:
