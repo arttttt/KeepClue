@@ -29,7 +29,9 @@ jobs:
   test:
     if: github.event.action != 'closed'
     name: ${{ matrix.target || 'source' }} · Python ${{ matrix.python }}
-    runs-on: ${{ matrix.target == 'macos-arm64' && 'macos-15' || matrix.target == 'linux-arm64' && 'ubuntu-22.04-arm' || 'ubuntu-22.04' }}
+    # Pinned, because the archive may need the glibc of the system it is built on. A newer
+    # image goes with a new CEILING in tools/glibc.py.
+    runs-on: ${{ matrix.target == 'macos-arm64' && 'macos-15' || matrix.target == 'linux-arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -115,7 +117,7 @@ jobs:
         run: |
           uv version --no-sync "$VERSION"
           uv sync --locked --no-dev --no-editable
-          .venv/bin/python tools/build_bundle.py
+          .venv/bin/python -m tools.build_bundle
           cp install.sh dist/
           cd dist
           shasum -a 256 mnemo-*.tar.gz > SHA256SUMS

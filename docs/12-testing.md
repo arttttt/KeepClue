@@ -54,9 +54,9 @@ with `uv sync --locked --extra dev` and runs `uv run --locked --extra dev pytest
 
 | Runner | Managed Python | Tests | Actions artifact |
 |---|---|---|---|
-| Ubuntu 22.04 x86-64 | 3.10 | Whole suite | None, source compatibility only |
-| Ubuntu 22.04 x86-64 | 3.13 | Whole suite | `mnemo-linux-x86_64` |
-| Ubuntu 22.04 ARM64 | 3.13 | Processes, signals and locks | `mnemo-linux-arm64` |
+| Ubuntu 24.04 x86-64 | 3.10 | Whole suite | None, source compatibility only |
+| Ubuntu 24.04 x86-64 | 3.13 | Whole suite | `mnemo-linux-x86_64` |
+| Ubuntu 24.04 ARM64 | 3.13 | Processes, signals and locks | `mnemo-linux-arm64` |
 | macOS 15 Apple Silicon | 3.13 | Processes, signals and locks | `mnemo-macos-arm64` |
 
 The macOS job runs only for a release and when the tests workflow is started by hand,
@@ -71,6 +71,10 @@ digest before running that version's installer in a disposable home. The update
 test keeps the old MCP connector open and checks the service PID, stored record,
 backup, compatibility link and conflict handling. The platform artifact names
 still start with `mnemo-` so the released updater can download them.
+
+A Linux build measures which glibc its native files need and fails above 2.39, the
+version of the pinned image. The archive carries the measured version, and the
+installer refuses a system with an older one before it changes anything.
 
 Regular CI builds use `0.0.0.dev<run_id>`. The release workflow supplies a calendar
 version to the same jobs.

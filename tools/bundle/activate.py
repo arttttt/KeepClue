@@ -20,6 +20,20 @@ MARKER = ".mnemo-sha256"
 VERSION = re.compile(r"[0-9]+(?:\.[0-9]+){2,3}(?:\.dev[0-9]+)?")
 
 
+def check_glibc(bundle: Path) -> None:
+    """Refuse a system too old for the native libraries: they load only when a model is
+    needed, so the installation would look fine and fail later."""
+    needed = bundle / "glibc"
+    if not needed.is_file():  # not a Linux build
+        return
+    system = os.confstr("CS_GNU_LIBC_VERSION").split()[1]  # "glibc 2.39"
+    if [int(part) for part in system.split(".")] < [int(p) for p in needed.read_text().split(".")]:
+        raise SystemExit(
+            f"KeepClue needs glibc {needed.read_text()} or newer, and this system has {system}. "
+            "Nothing was changed."
+        )
+
+
 def verify(bundle: Path) -> str:
     for name in COMMANDS:
         if not os.access(bundle / "bin" / name, os.X_OK):
@@ -79,6 +93,7 @@ def check_storage(root: Path, *, updating: bool) -> None:
 
 
 def activate(bundle: Path, digest: str, clean: bool) -> None:
+    check_glibc(bundle)
     version = verify(bundle)
     root = bundle.parent.parent
     versions = root / "versions"
