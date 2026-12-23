@@ -13,7 +13,7 @@ from typing import Annotated, Literal, Optional
 
 from typing_extensions import NotRequired, TypedDict  # pydantic needs these before 3.12
 
-from mnemo.adapters.mcp.instructions import SERVER_INSTRUCTIONS
+from mnemo.adapters.mcp.instructions import SERVER_INSTRUCTIONS, SERVER_NAME
 from mnemo.application.results.browse_result import BrowseResult
 from mnemo.application.results.deletion_result import DeletionResult
 from mnemo.application.results.get_result import GetResult
@@ -87,7 +87,7 @@ def build_mcp(container: Optional[Container] = None):
     container = container or build_container()
     # The transport (and its host/port) is chosen when the server is run, not here.
     mcp = MnemoMCPServer(
-        "keepclue", version=installed_version(), instructions=SERVER_INSTRUCTIONS
+        SERVER_NAME, version=installed_version(), instructions=SERVER_INSTRUCTIONS
     )
 
     # NOTE: optional params are typed `str = None` (etc.), NOT `Optional[str]`, on purpose.

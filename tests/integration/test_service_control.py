@@ -3,10 +3,12 @@ import os
 import shlex
 import subprocess
 import sys
+import threading
 import time
 
 from mnemo.adapters.mcp.run_paths import run_dir
 from mnemo.adapters.mcp.service_control import stop_service
+from mnemo.adapters.mcp.service_lock import service_lock
 from mnemo.infrastructure.config import Config
 
 
@@ -24,7 +26,7 @@ def _alive(pid: int) -> bool:
     return True
 
 
-def _spawn_detached_dummy(pid_file) -> int:
+def _spawn_detached_dummy(pid_file, *, ignore_sigterm: bool = False) -> int:
     # A process the test does NOT parent: a backgrounding shell reparents it to init, so
     # after we kill it the OS reaps it and it reads as gone — exactly like the real detached
     # service. It records its own pid in the pidfile and ignores SIGHUP so the shell exiting
@@ -32,7 +34,8 @@ def _spawn_detached_dummy(pid_file) -> int:
     code = (
         "import os, signal, time;"
         "signal.signal(signal.SIGHUP, signal.SIG_IGN);"
-        f"open({str(pid_file)!r}, 'w').write(str(os.getpid()));"
+        + ("signal.signal(signal.SIGTERM, signal.SIG_IGN);" if ignore_sigterm else "")
+        + f"open({str(pid_file)!r}, 'w').write(str(os.getpid()));"
         "time.sleep(30)"
     )
     subprocess.run(
@@ -60,6 +63,23 @@ def test_stops_a_running_service_and_clears_the_pidfile(tmp_path, monkeypatch):
         time.sleep(0.02)
     assert not _alive(pid)
     assert not pid_file.exists()
+
+
+def test_a_start_waits_for_the_stop_and_keeps_its_own_pidfile(tmp_path, monkeypatch):
+    """`keepclue reindex` stops a service that is slow to leave while an agent asks for one."""
+    config = _config(tmp_path, monkeypatch)
+    run_dir(config).mkdir(parents=True, exist_ok=True)
+    pid_file = run_dir(config) / "service.pid"
+    old = _spawn_detached_dummy(pid_file, ignore_sigterm=True)
+
+    stopping = threading.Thread(target=stop_service, args=(config,), kwargs={"timeout": 1.0})
+    stopping.start()
+    time.sleep(0.3)  # let the stop begin
+    with service_lock(run_dir(config)):  # what a start does before it spawns
+        assert not _alive(old) and not pid_file.exists()
+        pid_file.write_text("4242")
+    stopping.join(timeout=5)
+    assert pid_file.read_text() == "4242"
 
 
 def test_no_pidfile_is_a_noop(tmp_path, monkeypatch):

@@ -27,6 +27,7 @@ dev = ["pytest>=8.0"]
 keepclue = "mnemo.adapters.cli.app:main"
 keepclue-mcp = "mnemo.adapters.mcp.proxy:main"
 keepclue-service = "mnemo.adapters.mcp.service:main"
+keepclue-launcher = "mnemo.adapters.mcp.launcher_cli:main" # internal: run by the connector
 # TODO(KeepClue): remove legacy entry points after two transition releases.
 mnemo = "mnemo.adapters.cli.app:main"
 mnemo-mcp = "mnemo.adapters.mcp.proxy:main"

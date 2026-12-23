@@ -20,11 +20,14 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from mnemo.adapters.store.sqlite_vec_extension import load_sqlite_vec
+from mnemo.infrastructure.private_files import private_file
 
 
 class SqliteConnections:
     def __init__(self, path: str) -> None:
-        Path(path).expanduser().parent.mkdir(parents=True, exist_ok=True)
+        database = Path(path).expanduser()
+        database.parent.mkdir(parents=True, exist_ok=True)
+        private_file(database)  # SQLite gives its -wal and -shm files the same access
         self._path = path
         self._write_lock = threading.Lock()
         self._writer = self._open()

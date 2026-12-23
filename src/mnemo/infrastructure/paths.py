@@ -21,7 +21,18 @@ def path_override(suffix: str) -> str:
     legacy = os.path.expanduser(os.environ.get(f"MNEMO_{suffix}", ""))
     if legacy and value and Path(value).resolve() != Path(legacy).resolve():
         raise ValueError(f"Conflicting KEEPCLUE_{suffix} and MNEMO_{suffix}")
-    return value or legacy
+    chosen = value or legacy
+    return os.path.abspath(chosen) if chosen else ""
+
+
+def child_environment(paths: dict[str, str]) -> dict[str, str]:
+    """This process's environment with the storage paths spelled out, for a child that runs
+    in another directory and would resolve a relative one differently."""
+    environment = dict(os.environ)
+    for suffix, path in paths.items():
+        environment.pop(f"MNEMO_{suffix}", None)
+        environment[f"KEEPCLUE_{suffix}"] = path
+    return environment
 
 
 def storage_root(home: Path) -> Path:

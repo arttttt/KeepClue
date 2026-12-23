@@ -10,6 +10,8 @@ clients that connect to it directly. Kept free of the MCP SDK so the proxy can i
 it without loading anything heavy.
 """
 
+SERVER_NAME = "keepclue"
+
 SERVER_INSTRUCTIONS = (
     "KeepClue is the long-term memory shared by all of the user's coding agents: what one "
     "agent saves is available to every other agent and to future sessions.\n"

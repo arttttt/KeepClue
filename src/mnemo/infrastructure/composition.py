@@ -1,10 +1,9 @@
 """Builds the Container by wiring concrete adapters from config (DI)."""
 from __future__ import annotations
 
-from pathlib import Path
-
 from llmkit.ports.generator import Generator
 from llmkit.ports.reranker import Reranker
+from llmkit.runtime.gguf_file import is_local_model
 
 from mnemo.adapters.embedding.sync_embedding_scheduler import SyncEmbeddingScheduler
 from mnemo.adapters.session.in_process_session_provider import InProcessSessionProvider
@@ -156,10 +155,10 @@ def _build_reranker(config: Config) -> Reranker | None:
     revision = config.reranker_revision
     if revision is None and config.reranker == DEFAULT_RERANKER:
         revision = DEFAULT_RERANKER_REVISION
-    if revision is None and not Path(config.reranker).exists():
+    if revision is None and not is_local_model(config.reranker):
         raise ValueError(
-            "MNEMO_RERANKER_REVISION is required when MNEMO_RERANKER names a custom "
-            "Hugging Face repo"
+            "KEEPCLUE_RERANKER_REVISION is required when KEEPCLUE_RERANKER names a custom "
+            "Hugging Face repo; for a local file, give its absolute path"
         )
 
     # Transient = load-on-call, free after: the reranker is GATED (only ambiguous searches reach
@@ -188,10 +187,10 @@ def _build_generator(config: Config) -> Generator | None:
     revision = config.generator_revision
     if revision is None and config.generator == DEFAULT_GENERATOR:
         revision = DEFAULT_GENERATOR_REVISION
-    if revision is None and not Path(config.generator).exists():
+    if revision is None and not is_local_model(config.generator):
         raise ValueError(
-            "MNEMO_GENERATOR_REVISION is required when MNEMO_GENERATOR names a custom "
-            "Hugging Face repo"
+            "KEEPCLUE_GENERATOR_REVISION is required when KEEPCLUE_GENERATOR names a custom "
+            "Hugging Face repo; for a local file, give its absolute path"
         )
 
     return build_generator(

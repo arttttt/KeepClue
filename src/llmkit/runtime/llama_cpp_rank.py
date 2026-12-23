@@ -13,13 +13,12 @@ and the rest of llmkit runs without it.
 from __future__ import annotations
 
 import logging
-import os
 import time
 from collections.abc import Sequence
-from pathlib import Path
 from typing import Any
 
 from llmkit.runtime._stats import current_rss_mb, peak_rss_mb
+from llmkit.runtime.gguf_file import resolve_gguf
 from llmkit.runtime.llama_cpp import GgufSource
 
 _log = logging.getLogger("llmkit.llama.rank")
@@ -52,21 +51,9 @@ class LlamaCppRerankRuntime:
 
         src = self._source
         started = time.monotonic()
-        if os.path.exists(src.model):
-            model_path = src.model
-        else:
-            from llmkit.runtime.hf_cache import resolve_snapshot
-
-            local = resolve_snapshot(
-                src.model,
-                revision=src.revision,
-                cache_dir=self._cache_dir,
-                allow_patterns=[src.filename],
-            )
-            matches = sorted(Path(local).glob(src.filename))
-            if not matches:
-                raise RuntimeError(f"no file matching {src.filename!r} in {src.model}")
-            model_path = str(matches[0])
+        model_path = resolve_gguf(
+            src.model, src.filename, revision=src.revision, cache_dir=self._cache_dir
+        )
         # n_batch/n_ubatch = n_ctx so a whole shortlist encodes in one batch; RANK pooling
         # makes create_embedding return the relevance logit rather than a hidden state.
         self._llama = Llama(

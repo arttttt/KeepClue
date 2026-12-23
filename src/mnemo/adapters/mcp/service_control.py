@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 from mnemo.adapters.mcp.run_paths import run_dir as _run_dir
+from mnemo.adapters.mcp.service_lock import service_lock
 from mnemo.infrastructure.config import Config
 
 
@@ -22,21 +23,33 @@ def stop_service(config: Config, *, timeout: float = 5.0) -> bool:
     """SIGTERM the running service and wait for it to exit; SIGKILL if it overstays.
 
     Returns ``True`` if a live service was stopped, ``False`` if none was running.
-    Idempotent, and clears a stale pidfile either way.
+    Idempotent, and clears a stale pidfile either way. Holds the lock services are started
+    under: a start in progress finishes first, and none begins until the old service and
+    its pidfile are gone — so the pidfile removed here is never a newer service's.
     """
-    pid_file = _run_dir(config) / "service.pid"
-    pid = _read_pid(pid_file)
-    if pid is None or not _is_alive(pid):
-        pid_file.unlink(missing_ok=True)  # nothing running — drop a stale pidfile
-        return False
-    os.kill(pid, signal.SIGTERM)
+    run_dir = _run_dir(config)
+    if not run_dir.exists():
+        return False  # nothing was ever started here
+    with service_lock(run_dir):
+        pid_file = run_dir / "service.pid"
+        pid = _read_pid(pid_file)
+        running = pid is not None and _is_alive(pid)
+        if running:
+            os.kill(pid, signal.SIGTERM)
+            if not _wait_until_gone(pid, timeout):
+                os.kill(pid, signal.SIGKILL)  # last resort
+                # Until it is gone it may hold the port, and would pass for a live service.
+                _wait_until_gone(pid, 1.0)
+        pid_file.unlink(missing_ok=True)
+        return running
+
+
+def _wait_until_gone(pid: int, timeout: float) -> bool:
     deadline = time.monotonic() + timeout
     while _is_alive(pid):
         if time.monotonic() >= deadline:
-            os.kill(pid, signal.SIGKILL)  # last resort
-            break
+            return False
         time.sleep(0.05)
-    pid_file.unlink(missing_ok=True)
     return True
 
 

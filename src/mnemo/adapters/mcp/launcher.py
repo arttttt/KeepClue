@@ -9,16 +9,16 @@ itself down on idle (a later step). A pidfile records the process.
 """
 from __future__ import annotations
 
-import fcntl
-import os
 import socket
 import subprocess
 import sys
 import time
-from pathlib import Path
 
 from mnemo.adapters.mcp.run_paths import run_dir as _run_dir
+from mnemo.adapters.mcp.service_lock import service_lock
 from mnemo.infrastructure.config import Config
+from mnemo.infrastructure.paths import child_environment
+from mnemo.infrastructure.private_files import private_directory
 
 _READY_TIMEOUT = 30.0
 
@@ -27,13 +27,12 @@ def ensure_service_running(config: Config) -> None:
     if _is_listening(config.host, config.port):
         return
     run_dir = _run_dir(config)
-    run_dir.mkdir(parents=True, exist_ok=True)
-    with open(run_dir / "service.lock", "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    private_directory(run_dir)
+    with service_lock(run_dir):
         if _is_listening(config.host, config.port):
             return  # another connector brought it up while we waited for the lock
         pid_file = run_dir / "service.pid"
-        proc = _spawn_service(run_dir)
+        proc = _spawn_service(config)
         pid_file.write_text(str(proc.pid))
         # Hold the lock until the service binds the port, so a burst spawns exactly one
         # (latecomers take the lock only once it is already listening, and skip the spawn).
@@ -64,12 +63,22 @@ def _is_listening(host: str, port: int) -> bool:
         return False
 
 
-def _spawn_service(run_dir: Path) -> subprocess.Popen:
+def _spawn_service(config: Config) -> subprocess.Popen:
+    """Start the service apart from the agent that happened to need it first. That agent may
+    be working in a repository nobody has reviewed, so nothing may be picked up from its
+    directory: ``-I`` keeps it off the import path, and the service runs elsewhere."""
+    run_dir = _run_dir(config)
     log = open(run_dir / "service.log", "a")
     try:
         proc = subprocess.Popen(
-            [sys.executable, "-c", "from mnemo.adapters.mcp.service import main; main()"],
-            env=os.environ.copy(),  # the service inherits the same MNEMO_* config
+            [sys.executable, "-I", "-c", "from mnemo.adapters.mcp.service import main; main()"],
+            env=child_environment({
+                "DATA_DIR": config.data_dir,
+                "MODELS_DIR": config.models_dir,
+                "SQLITE_PATH": config.sqlite_path,
+            }),
+            cwd=run_dir,
+            stdin=subprocess.DEVNULL,
             stdout=log,
             stderr=log,
             start_new_session=True,  # detach: the service outlives this connector
@@ -89,12 +98,9 @@ def _wait_until_listening(
         if proc.poll() is not None:
             # The service died before it ever listened — fail fast (and release the lock)
             # so the next connector can respawn, rather than waiting out the whole timeout.
-            raise RuntimeError(
-                f"mnemo service exited with code {proc.returncode} before listening on "
-                f"{host}:{port}; see service.log"
-            )
+            raise RuntimeError(f"exited with code {proc.returncode}, see service.log")
         time.sleep(0.1)
-    raise TimeoutError(f"service did not become ready on {host}:{port} within {timeout:.0f}s")
+    raise TimeoutError(f"not listening on {host}:{port} after {timeout:g} s, see service.log")
 
 
 def _terminate(proc: subprocess.Popen) -> None:

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import TypeVar
 
 from mnemo.infrastructure.paths import path_override, setting, setting_name, storage_root
+from mnemo.infrastructure.private_files import private_directory
 
 _Num = TypeVar("_Num", int, float)
 
@@ -90,12 +91,12 @@ class Config:
     # Reranker: OFF by default — the cross-encoder is net-mixed on project facts and un-gateable
     # (see DEFAULT_RERANKER). Set KEEPCLUE_RERANKER to a repo/path (e.g. DEFAULT_RERANKER) to opt in;
     # it then loads Transient (gated, load-on-call) — see composition._build_reranker.
-    reranker: str = RERANKER_OFF                                  # KEEPCLUE_RERANKER: GGUF/ONNX cross-encoder repo / path / "off" (default)
+    reranker: str = RERANKER_OFF                                  # KEEPCLUE_RERANKER: GGUF cross-encoder repo / absolute path / "off" (default)
     reranker_file: str = DEFAULT_RERANKER_FILE                    # KEEPCLUE_RERANKER_FILE: GGUF glob in the repo
     reranker_revision: str | None = None                          # KEEPCLUE_RERANKER_REVISION: defaults to the pin for DEFAULT_RERANKER
     # Generator: Gemma 4 E2B-it, official QAT GGUF (near-lossless Q4) — best faithful synthesis
     # per the bench, at the lightest RAM; driven through its chat template (see _build_generator).
-    generator: str = DEFAULT_GENERATOR                            # KEEPCLUE_GENERATOR: HF GGUF repo / path / "off"
+    generator: str = DEFAULT_GENERATOR                            # KEEPCLUE_GENERATOR: HF GGUF repo / absolute path / "off"
     generator_revision: str | None = None                         # KEEPCLUE_GENERATOR_REVISION: defaults to the pin for DEFAULT_GENERATOR
     generator_file: str = "*UD-Q4_K_XL.gguf"                     # KEEPCLUE_GENERATOR_FILE: GGUF glob in the repo
     generator_context: int = 65536                              # KEEPCLUE_GENERATOR_CONTEXT: n_ctx window (holds the recall bundle + answer); KV-cache RAM knob
@@ -111,7 +112,7 @@ class Config:
             root = storage_root(Path.home())
             data_dir = data_dir or str(root / "data")
             models_dir = models_dir or str(root / "models")
-        Path(data_dir).mkdir(parents=True, exist_ok=True)
+        private_directory(Path(data_dir))
         return Config(
             data_dir=data_dir,
             embedder=setting("EMBEDDER", "pplx"),

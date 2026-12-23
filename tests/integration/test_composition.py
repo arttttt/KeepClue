@@ -53,7 +53,7 @@ def test_default_generator_uses_the_pinned_revision(monkeypatch):
 def test_custom_hf_generator_requires_a_revision():
     config = Config(data_dir="/tmp", embedder="hash", generator="org/custom-gguf")
 
-    with pytest.raises(ValueError, match="MNEMO_GENERATOR_REVISION"):
+    with pytest.raises(ValueError, match="KEEPCLUE_GENERATOR_REVISION.*absolute path"):
         _build_generator(config)
 
 
@@ -75,7 +75,7 @@ def test_local_generator_does_not_need_a_revision(tmp_path, monkeypatch):
 
 def test_custom_hf_reranker_requires_and_forwards_a_revision(monkeypatch):
     without_revision = Config(data_dir="/tmp", embedder="hash", reranker="org/reranker")
-    with pytest.raises(ValueError, match="MNEMO_RERANKER_REVISION"):
+    with pytest.raises(ValueError, match="KEEPCLUE_RERANKER_REVISION.*absolute path"):
         _build_reranker(without_revision)
 
     captured = {}
