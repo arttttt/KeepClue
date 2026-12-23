@@ -8,6 +8,7 @@ from keepclue.application.fusion.fuser import Fuser
 from keepclue.application.retrieval import Retrieval
 from keepclue.application.search_criteria import SearchCriteria
 from keepclue.domain.memory import Memory
+from keepclue.domain.memory_type import MemoryType
 from tests.support.sqlite_store import open_store
 
 _ALL = SearchCriteria(scope="all")
@@ -159,13 +160,16 @@ def test_search_scopes_to_project(open_repo, embedder):
     assert [hit.memory.id for hit in hits] == [keep.id]
 
 
-def test_search_filters_by_tags_and_files(open_repo, embedder):
+def test_search_filters_by_type_tags_and_files(open_repo, embedder):
     repo = open_repo()
     tagged = _store(
-        repo, embedder, "jwt rotation policy", project="api",
+        repo, embedder, "jwt rotation policy", project="api", type="decision",
         tags=["auth", "jwt"], related_files=["src/auth/jwt.ts"],
     )
     _store(repo, embedder, "jwt rotation note", project="api", tags=["auth"])
+
+    by_type = SearchCriteria(scope="all", type=MemoryType.DECISION)
+    assert [hit.memory.id for hit in _hits(repo, embedder, "jwt", by_type)] == [tagged.id]
 
     by_tags = _hits(
         repo, embedder, "jwt", SearchCriteria(scope="all", tags=("auth", "jwt")), limit=5
@@ -219,6 +223,7 @@ def test_browse_lists_by_recency(open_repo, embedder):
     created = [m.created_at for m in memories]
     assert created == sorted(created, reverse=True)  # newest first
     assert {m.id for m in memories} == {one.id, two.id, three.id}
+    assert repo.browse(_ALL, 2) == memories[:2]
 
 
 def test_browse_respects_scope_and_includes_pending(open_repo, embedder):
@@ -273,6 +278,18 @@ def test_sqlite_pending_is_lexically_searchable(tmp_path):
 
     hits = _hits(repo, embedder, "handleAuthCallback", _ALL, limit=5)
     assert any(hit.memory.id == pending.id for hit in hits)
+
+
+@pytest.mark.parametrize("query", [
+    "what's the plan?", "C++", "user-service", 'the "plan" AND (', "content: plan*",
+])
+def test_a_query_may_hold_any_punctuation(open_repo, embedder, query):
+    """These signs are operators in the search index's own query language."""
+    repo = open_repo()
+    memory = Memory.create("what's the plan for the C++ user-service", project="api")
+    repo.add(memory)  # no vector, so only the word search can find it
+
+    assert [hit.memory.id for hit in _hits(repo, embedder, query, _ALL)] == [memory.id]
 
 
 def test_sqlite_deleting_a_project_cascades_its_memories(tmp_path):
