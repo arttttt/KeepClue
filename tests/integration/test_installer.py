@@ -183,13 +183,13 @@ def test_upgrade_from_published_mnemo(tmp_path, install_env):
     with subprocess.Popen(
         ["mnemo-mcp"], cwd=tmp_path, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
         text=True,
-    ) as proxy:
+    ) as connector:
         def send(**message):
-            proxy.stdin.write(json.dumps({"jsonrpc": "2.0", **message}) + "\n")
-            proxy.stdin.flush()
+            connector.stdin.write(json.dumps({"jsonrpc": "2.0", **message}) + "\n")
+            connector.stdin.flush()
             if "id" in message:
-                assert select.select([proxy.stdout], [], [], 30)[0], "MCP reply timed out"
-                return json.loads(proxy.stdout.readline())["result"]
+                assert select.select([connector.stdout], [], [], 30)[0], "MCP reply timed out"
+                return json.loads(connector.stdout.readline())["result"]
 
         try:
             send(id=1, method="initialize", params={
@@ -200,13 +200,21 @@ def test_upgrade_from_published_mnemo(tmp_path, install_env):
             pid = (legacy / "run/service.pid").read_text()
             run("mnemo", "update", "--clean")
             assert send(id=2, method="tools/list", params={})["tools"]
+            # An agent that starts now gets the new connector, but still the old service.
+            with StdioAgent(env, command=str(home / ".local/bin/keepclue-mcp")) as agent:
+                assert agent.shake_hands()["serverInfo"]["version"] == os.environ["TEST_VERSION"]
+                assert agent.request("tools/list")["result"]["tools"]
+                found = agent.request("tools/call", {
+                    "name": "get", "arguments": {"project": "trial", "topic_key": "test/key"},
+                })
+                assert found["result"]["structuredContent"]["content"] == "before migration"
             assert (new / "run/service.pid").read_text() == pid
         finally:
-            proxy.stdin.close()
+            connector.stdin.close()
             try:
-                proxy.wait(timeout=10)
+                connector.wait(timeout=10)
             except subprocess.TimeoutExpired:
-                proxy.kill()
+                connector.kill()
     deadline = time.monotonic() + 15
     while (new / "run/service.pid").exists():
         if time.monotonic() >= deadline:

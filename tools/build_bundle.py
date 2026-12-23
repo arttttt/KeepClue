@@ -15,7 +15,7 @@ from tools import glibc
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CONNECTOR = ROOT / "connector/target/release/keepclue-mcp"
+CONNECTOR = ROOT / "connector"
 
 
 def target(system: str, machine: str) -> str:
@@ -40,7 +40,7 @@ def include_file(info: tarfile.TarInfo) -> tarfile.TarInfo | None:
 def connector_licenses() -> Iterator[Path]:
     """The licence texts of the libraries compiled into the connector."""
     metadata = subprocess.check_output(
-        ["cargo", "metadata", "--locked", "--format-version=1"], cwd=ROOT / "connector"
+        ["cargo", "metadata", "--locked", "--format-version=1"], cwd=CONNECTOR
     )
     for package in json.loads(metadata)["packages"]:
         if package["source"]:  # a library, not the connector itself
@@ -54,8 +54,8 @@ def build() -> None:
         raise SystemExit("Build in a uv-managed Python 3.13 virtual environment")
     if not (packages / "keepclue/adapters/cli/app.py").is_file():
         raise SystemExit("Run uv sync --locked --no-editable before packaging")
-    if not CONNECTOR.is_file():
-        raise SystemExit("Run ./dev.sh connector before packaging")
+    # Always asked for: a program left from an earlier build would go unnoticed.
+    subprocess.run(["cargo", "build", "--release", "--locked"], cwd=CONNECTOR, check=True)
 
     name = target(platform.system(), platform.machine())
     # The archive and its top folder keep the old name: installed updaters look for it.
@@ -81,7 +81,7 @@ def build() -> None:
         for entry in distribution("keepclue").entry_points:
             if entry.group == "console_scripts":
                 add(ROOT / "tools/bundle/launch.sh", Path("bin") / entry.name)
-        add(CONNECTOR, Path("bin/keepclue-mcp"))
+        add(CONNECTOR / "target/release/keepclue-mcp", Path("bin/keepclue-mcp"))
         # TODO(KeepClue): remove the legacy name after two transition releases.
         legacy = tarfile.TarInfo("mnemo/bin/mnemo-mcp")
         legacy.type = tarfile.SYMTYPE

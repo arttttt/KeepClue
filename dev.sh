@@ -49,6 +49,8 @@ cmd_connector() {
 
 cmd_test() {
   require_uv
+  # The tests run the program in .venv, which may be older than its source.
+  cmd_connector || return 1
   uv run pytest "$@"
 }
 
