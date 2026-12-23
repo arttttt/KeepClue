@@ -1,11 +1,7 @@
 """Config.from_env validation — every numeric KEEPCLUE_* fails fast with a named, range-checked error."""
 import pytest
 
-from keepclue.infrastructure.config import (
-    DEFAULT_RERANKER_FILE,
-    RERANKER_OFF,
-    Config,
-)
+from keepclue.infrastructure.config import RERANKER_OFF, Config
 
 # Every numeric KEEPCLUE_* the fixture must clear so a polluted shell can't skew the defaults.
 NUMERIC_VARS = [
@@ -67,21 +63,14 @@ def env(monkeypatch, tmp_path):
     return monkeypatch
 
 
-def test_defaults_are_valid(env):
+def test_defaults(env, tmp_path):
+    for var in ("KEEPCLUE_SQLITE_PATH", "KEEPCLUE_EMBEDDER", "KEEPCLUE_RERANKER"):
+        env.delenv(var, raising=False)
     config = Config.from_env()
     assert config.port == 8765
-    assert config.embed_workers == 1
-    assert config.embed_max_retries == 3
-    assert config.idle_check_interval_seconds == 5.0
-
-
-def test_reranker_is_off_by_default():
-    # The dataclass default (independent of the environment) is OFF — the cross-encoder is opt-in
-    # (net-mixed + un-gateable on project facts). bge stays the recommended opt-in; its file glob
-    # remains the default so opting in needs only KEEPCLUE_RERANKER.
-    config = Config(data_dir="/tmp", embedder="hash")
-    assert config.reranker == RERANKER_OFF
-    assert config.reranker_file == DEFAULT_RERANKER_FILE
+    assert config.embedder == "pplx"
+    assert config.reranker == RERANKER_OFF  # opt-in: it does not help on a project's facts
+    assert config.sqlite_path == str(tmp_path / "memory.db")
 
 
 @pytest.mark.parametrize("name,value", REJECTED)

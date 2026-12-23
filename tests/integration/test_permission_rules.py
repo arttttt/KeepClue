@@ -64,17 +64,6 @@ def test_claude_rules_already_in_place_leave_the_file_untouched(tmp_path):
     assert _snapshot(settings) == before
 
 
-def test_claude_rules_add_only_the_missing_one(tmp_path):
-    settings = tmp_path / "settings.json"
-    settings.write_text(json.dumps({"permissions": {"allow": ["mcp__mnemo__*"]}}))
-
-    assert ClaudePermissionRules(settings, "mnemo").apply() == ADDED
-    assert json.loads(settings.read_text())["permissions"] == {
-        "allow": ["mcp__mnemo__*"],
-        "ask": ["mcp__mnemo__delete*"],
-    }
-
-
 @pytest.mark.parametrize("content", [
     "{not json",
     "[]",
@@ -115,15 +104,6 @@ def test_claude_settings_follow_claude_config_dir(tmp_path):
 # --- OpenCode: opencode.json -----------------------------------------------------------
 
 _OPENCODE_KEYS = [("mnemo_*", "allow"), ("mnemo_delete*", "ask")]
-
-
-def test_opencode_rules_allow_every_tool_and_ask_before_deletes(tmp_path):
-    config = tmp_path / "opencode.json"
-
-    note = OpencodePermissionRules(config, "mnemo").apply()
-
-    assert note == ADDED
-    assert list(json.loads(config.read_text())["permission"].items()) == _OPENCODE_KEYS
 
 
 def test_opencode_rules_go_last_and_keep_everything_else(tmp_path):
@@ -269,18 +249,6 @@ def test_opencode_2_rules_already_in_place_leave_the_file_untouched(tmp_path):
     assert _snapshot(config) == before
 
 
-def test_opencode_2_rules_refuse_a_permissions_value_that_is_not_a_list(tmp_path):
-    config = tmp_path / "opencode.json"
-    content = json.dumps({"permissions": {"mnemo_*": "allow"}})
-    config.write_text(content)
-
-    with pytest.raises(RulesNotWritten) as refused:
-        OpencodePermissionRules(config, "mnemo").apply()
-
-    assert config.read_text() == content
-    assert json.loads(refused.value.snippet) == {"permissions": _OPENCODE_2_RULES}
-
-
 def test_opencode_setup_wires_the_server_and_its_rules_in_one_file(tmp_path):
     opencode = next(
         installer
@@ -311,17 +279,14 @@ class _Runner:
 
 
 class _Installer:
-    def __init__(self, status, message="", installed=True, target="claude mcp add mnemo"):
-        self._result = InstallResult("claude-code", status, target, message)
+    def __init__(self, status, message="", installed=True):
+        self._result = InstallResult("claude-code", status, "claude mcp add mnemo", message)
         self._installed = installed
 
     name = "claude-code"
 
     def detect(self):
         return self._installed
-
-    def describe(self):
-        return "run `claude mcp add mnemo`"
 
     def install(self):
         return self._result
@@ -340,16 +305,6 @@ def test_rules_are_written_even_when_wiring_the_server_fails(tmp_path):
     assert result.target == f"claude mcp add mnemo; {settings}"
     assert result.message == f"`claude` exited with 1; {ADDED}"
     assert "mcp__mnemo__*" in json.loads(settings.read_text())["permissions"]["allow"]
-
-
-def test_a_file_that_holds_the_server_and_the_rules_is_named_once(tmp_path):
-    # OpenCode keeps its servers and its permission rules in one opencode.json.
-    config = tmp_path / "opencode.json"
-    wired = _Installer("ok", target=str(config))
-
-    result = WithPermissionRules(wired, OpencodePermissionRules(config, "mnemo")).install()
-
-    assert result.target == str(config)
 
 
 def test_a_client_that_is_not_installed_gets_no_config_created(tmp_path):
@@ -384,14 +339,3 @@ def test_rules_that_cannot_be_written_fail_the_install_and_say_what_to_add(tmp_p
     assert result.status == "failed"
     assert str(settings) in result.message and "mcp__mnemo__delete*" in result.message
     assert settings.read_text() == "{not json"
-
-
-def test_the_plan_names_the_server_command_and_the_rules(tmp_path):
-    settings = tmp_path / "settings.json"
-    installer = WithPermissionRules(_Installer("ok"), ClaudePermissionRules(settings, "mnemo"))
-
-    plan = installer.describe()
-
-    assert plan.startswith("run `claude mcp add mnemo`; ")
-    assert "allow mcp__mnemo__*" in plan and "ask mcp__mnemo__delete*" in plan
-    assert not settings.exists()

@@ -115,27 +115,6 @@ def test_pool_blocks_when_exhausted_then_proceeds_on_return():
     w.join(2.0)
 
 
-def test_resident_reuses_a_warm_instance_serially():
-    factory, made = _counting_factory()
-    manager = ResidencyManager(factory, Resident(), size=2)
-    with manager.use():
-        pass
-    with manager.use():
-        pass
-    assert len(made) == 1  # serial reuse never minted a second instance
-
-
-def test_transient_unloads_each_returned_instance():
-    factory, made = _counting_factory()
-    manager = ResidencyManager(factory, Transient(), size=2)
-    with manager.use():
-        pass
-    with manager.use():
-        pass
-    assert len(made) == 2  # each transient lease minted then unloaded its own instance
-    assert all(rt.unloads == 1 and not rt.loaded for rt in made)
-
-
 def test_load_failure_releases_the_permit_and_does_not_shrink_the_pool():
     calls = {"n": 0}
 

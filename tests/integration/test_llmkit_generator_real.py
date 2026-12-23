@@ -1,4 +1,4 @@
-"""LlamaCppRuntime + LlamaCppGenerator against a real GGUF (needs llama-cpp, downloads weights)."""
+"""The model that writes recall summaries, built as the service builds it (downloads weights)."""
 from __future__ import annotations
 
 import pytest
@@ -6,15 +6,18 @@ import pytest
 pytestmark = pytest.mark.heavy
 
 
-def test_generator_loads_a_real_gguf_and_completes():
-    from llmkit.capabilities.llama_cpp_generator import LlamaCppGenerator
-    from llmkit.lifecycle.manager import ResidencyManager
-    from llmkit.lifecycle.residency import Transient
-    from llmkit.runtime.llama_cpp import GgufSource, LlamaCppRuntime
+def test_the_default_generator_answers_from_what_it_is_given(tmp_path):
+    from keepclue.infrastructure.composition import _build_generator
+    from keepclue.infrastructure.config import Config
 
-    runtime = LlamaCppRuntime(GgufSource(model="Qwen/Qwen2.5-3B-Instruct-GGUF"))
-    generator = LlamaCppGenerator(ResidencyManager(lambda: runtime, Transient()))
+    generator = _build_generator(
+        Config(data_dir=str(tmp_path), embedder="hash", models_dir=str(tmp_path))
+    )
 
-    text = generator.generate("Reply with a single word.", max_tokens=8)
+    answer = generator.generate(
+        "The login service is called Heron. What is the login service called? "
+        "Reply with the name only.",
+        max_tokens=16,
+    )
 
-    assert isinstance(text, str) and text.strip()
+    assert "heron" in answer.lower()

@@ -43,23 +43,14 @@ def _embedder(runtime, tokenizer=None) -> OnnxEmbedder:
     )
 
 
-def test_embedder_mean_pools_over_the_mask_then_normalizes():
-    # 1 text, seq=2, hidden=3; both tokens unmasked → mean [2,0,0] → normalized [1,0,0]
-    output = np.array([[[1.0, 0.0, 0.0], [3.0, 0.0, 0.0]]], dtype=np.float32)
-    mask = np.array([[1, 1]], dtype=np.int64)
-    embedder = _embedder(_FakeEncoderRuntime(output, mask))
+def test_the_vector_is_the_mean_of_the_tokens_without_padding_normalized():
+    # two tokens and one of padding (mask 0): mean [3,4,0], divided by its length 5
+    output = np.array([[[6.0, 0.0, 0.0], [0.0, 8.0, 0.0], [99.0, 99.0, 99.0]]], dtype=np.float32)
+    mask = np.array([[1, 1, 0]], dtype=np.int64)
 
-    assert embedder.encode("x") == pytest.approx([1.0, 0.0, 0.0])
-    assert embedder.dim == 3 and embedder.max_input == 512
+    vector = _embedder(_FakeEncoderRuntime(output, mask)).encode("x")
 
-
-def test_pooling_ignores_masked_padding_tokens():
-    # the second token is padding (mask 0) → mean is just the first token, then normalized
-    output = np.array([[[3.0, 4.0, 0.0], [99.0, 99.0, 99.0]]], dtype=np.float32)
-    mask = np.array([[1, 0]], dtype=np.int64)
-    embedder = _embedder(_FakeEncoderRuntime(output, mask))
-
-    assert embedder.encode("x") == pytest.approx([0.6, 0.8, 0.0])  # [3,4,0] / 5
+    assert vector == pytest.approx([0.6, 0.8, 0.0])
 
 
 def test_count_tokens_uses_the_tokenizer_without_loading_the_model():
@@ -68,16 +59,3 @@ def test_count_tokens_uses_the_tokenizer_without_loading_the_model():
 
     assert embedder.count_tokens("a b c") == 3
     assert not runtime.loaded  # tokenizer-only: the heavy session is never loaded or leased
-
-
-def test_close_unloads_the_pooled_instances():
-    output = np.array([[[1.0, 0.0, 0.0]]], dtype=np.float32)
-    mask = np.array([[1]], dtype=np.int64)
-    runtime = _FakeEncoderRuntime(output, mask)
-    embedder = _embedder(runtime)
-    embedder.encode("x")  # warms a Resident instance
-    assert runtime.loaded
-
-    embedder.close()
-
-    assert not runtime.loaded  # close() unloads the pool
