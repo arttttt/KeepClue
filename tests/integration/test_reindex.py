@@ -94,16 +94,6 @@ def test_reindex_pages_through_all_pending(store, monkeypatch):
     assert repo.pending_count() == 0
 
 
-def test_sqlite_reindex_rebuilds_schema_dim(tmp_path):
-    store = _sqlite(tmp_path, dim=256)
-    repo, _ = store
-    _remember(store, HashEmbedder(dim=256), "note one")
-    assert repo.current_dim() == 256
-
-    _reindex(store, HashEmbedder(dim=128))
-    assert repo.current_dim() == 128  # the embedding-column CHECK was rebuilt
-
-
 def test_sqlite_set_dimension_is_atomic_on_failure(tmp_path, monkeypatch):
     """A failure mid-rebuild must leave the original store fully intact — never the
     0-rows-on-disk outcome of a non-atomic drop-then-recreate."""

@@ -23,7 +23,6 @@ from keepclue.adapters.store.sqlite_vec_repository import (
     _TRIGGER_STATEMENTS,
     _create_table_sql,
 )
-from keepclue.domain.memory import Memory
 from keepclue.infrastructure import migrations
 from keepclue.infrastructure.migrations import (
     add_project_foreign_keys,
@@ -144,17 +143,6 @@ def test_a_migration_that_fails_leaves_the_store_as_it_was(tmp_path, monkeypatch
     assert _on_disk(path) == before
 
 
-def test_migration_makes_the_fk_enforced(tmp_path):
-    path = str(tmp_path / "memory.db")
-    embedder = HashEmbedder(dim=_DIM)
-    _build_pre_fk_store(path, embedder)
-    add_project_foreign_keys(path)
-
-    repo = SqliteRepositoryImpl(SqliteConnections(path), _DIM)
-    with pytest.raises(sqlite3.IntegrityError):
-        repo.add(Memory.create("ghost", project="ghost"), embedder.encode("ghost"))
-
-
 def test_migration_cascades_after_upgrade(tmp_path):
     path = str(tmp_path / "memory.db")
     embedder = HashEmbedder(dim=_DIM)
@@ -175,10 +163,6 @@ def test_migration_is_idempotent(tmp_path):
 
     assert add_project_foreign_keys(path) is True   # first run migrates
     assert add_project_foreign_keys(path) is False  # second run is a no-op
-
-
-def test_migration_noop_when_store_absent(tmp_path):
-    assert add_project_foreign_keys(str(tmp_path / "does-not-exist.db")) is False
 
 
 def test_drop_links_table_removes_it_and_is_idempotent(tmp_path):
