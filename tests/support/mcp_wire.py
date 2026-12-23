@@ -55,7 +55,7 @@ async def over_http(url: str, act):
             return await act(session)
 
 
-def proxy_params(host: str, port: int, data_dir):
+def connector_params(host: str, port: int, data_dir):
     """How a stdio MCP client launches a connector pointed at ``host:port``."""
     from mcp.client.stdio import StdioServerParameters
 
@@ -65,13 +65,13 @@ def proxy_params(host: str, port: int, data_dir):
     )
 
 
-async def through_proxy(host: str, port: int, data_dir, act):
+async def through_connector(host: str, port: int, data_dir, act):
     """Run ``act(session)`` in one stdio client session through a connector process
     pointed at ``host:port``."""
     from mcp.client.session import ClientSession
     from mcp.client.stdio import stdio_client
 
-    async with stdio_client(proxy_params(host, port, data_dir)) as (read, write):
+    async with stdio_client(connector_params(host, port, data_dir)) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
             return await act(session)

@@ -1,7 +1,7 @@
-"""The `keepclue-mcp` proxy forwards agent calls to the shared service.
+"""The `keepclue-mcp` connector forwards agent calls to the shared service.
 
 Exercises BOTH components together along the full agent path: a stdio MCP client
--> the `keepclue-mcp` proxy (subprocess) -> the `keepclue-service` (subprocess) -> the
+-> the `keepclue-mcp` connector (subprocess) -> the `keepclue-service` (subprocess) -> the
 store, and back.
 """
 import os
@@ -13,10 +13,10 @@ pytest.importorskip("uvicorn")
 pytest.importorskip("sqlite_vec")
 
 from tests.support.mcp_wire import answer_text as _text  # noqa: E402 — after the skips
-from tests.support.mcp_wire import proxy_params  # noqa: E402
+from tests.support.mcp_wire import connector_params  # noqa: E402
 
 
-def test_proxy_forwards_agent_calls_to_the_service(service, tmp_path):
+def test_connector_forwards_agent_calls_to_the_service(service, tmp_path):
     import anyio
 
     host, port = service
@@ -25,49 +25,49 @@ def test_proxy_forwards_agent_calls_to_the_service(service, tmp_path):
         from mcp.client.session import ClientSession
         from mcp.client.stdio import stdio_client
 
-        async with stdio_client(proxy_params(host, port, tmp_path)) as (read, write):
+        async with stdio_client(connector_params(host, port, tmp_path)) as (read, write):
             async with ClientSession(read, write) as session:
                 await session.initialize()
 
-                # The proxy exposes the service's tools (it knows nothing itself).
+                # The connector exposes the service's tools (it knows nothing itself).
                 tools = {tool.name for tool in (await session.list_tools()).tools}
                 assert {"remember", "search"} <= tools
 
                 await session.call_tool("create_project", {"name": "api"})
                 stored = await session.call_tool(
-                    "remember", {"content": "redis via the proxy", "project": "api"}
+                    "remember", {"content": "redis via the connector", "project": "api"}
                 )
                 assert not stored.is_error, _text(stored)
 
                 hits = await session.call_tool("search", {"query": "redis", "scope": "all"})
-                assert "redis via the proxy" in _text(hits)
+                assert "redis via the connector" in _text(hits)
 
     anyio.run(flow)
 
 
-async def _proxy_create_project(host: str, port: int, data_dir, slug: str) -> None:
+async def _connector_create_project(host: str, port: int, data_dir, slug: str) -> None:
     from mcp.client.session import ClientSession
     from mcp.client.stdio import stdio_client
 
-    async with stdio_client(proxy_params(host, port, data_dir)) as (read, write):
+    async with stdio_client(connector_params(host, port, data_dir)) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
             await session.call_tool("create_project", {"name": slug})
 
 
-async def _proxy_writes(host: str, port: int, data_dir, contents: list[str]) -> None:
-    """One proxy run (one agent) that writes several memories through it."""
+async def _connector_writes(host: str, port: int, data_dir, contents: list[str]) -> None:
+    """One connector run (one agent) that writes several memories through it."""
     from mcp.client.session import ClientSession
     from mcp.client.stdio import stdio_client
 
-    async with stdio_client(proxy_params(host, port, data_dir)) as (read, write):
+    async with stdio_client(connector_params(host, port, data_dir)) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
             for content in contents:
                 await session.call_tool("remember", {"content": content, "project": "api"})
 
 
-def test_each_proxy_run_stamps_its_own_session_id(service, tmp_path):
+def test_each_connector_run_stamps_its_own_session_id(service, tmp_path):
     import anyio
 
     from keepclue.adapters.embedding.hash_embedder import HashEmbedder
@@ -75,21 +75,21 @@ def test_each_proxy_run_stamps_its_own_session_id(service, tmp_path):
 
     host, port = service
 
-    anyio.run(_proxy_create_project, host, port, tmp_path, "api")  # register once for both runs
-    # One proxy run (one agent) writes twice → those memories share its session id.
-    anyio.run(_proxy_writes, host, port, tmp_path, ["a1 via proxy one", "a2 via proxy one"])
-    # A second, separate proxy run → its own session id.
-    anyio.run(_proxy_writes, host, port, tmp_path, ["b1 via proxy two"])
+    anyio.run(_connector_create_project, host, port, tmp_path, "api")  # register once for both runs
+    # One connector run (one agent) writes twice → those memories share its session id.
+    anyio.run(_connector_writes, host, port, tmp_path, ["a1 via connector one", "a2 via connector one"])
+    # A second, separate connector run → its own session id.
+    anyio.run(_connector_writes, host, port, tmp_path, ["b1 via connector two"])
 
     repo = SqliteRepositoryImpl.open(path=str(tmp_path / "memory.db"), dim=HashEmbedder().dim)
     session_id = {m.content: m.session_id for m in repo.list_all()}
-    assert session_id["a1 via proxy one"] == session_id["a2 via proxy one"]  # one run = one id
-    assert session_id["b1 via proxy two"] != session_id["a1 via proxy one"]  # other agent = other id
-    assert all(session_id.values())  # the service stamped the proxy-supplied id (not null)
+    assert session_id["a1 via connector one"] == session_id["a2 via connector one"]  # one run = one id
+    assert session_id["b1 via connector two"] != session_id["a1 via connector one"]  # other agent = other id
+    assert all(session_id.values())  # the service stamped the connector-supplied id (not null)
 
 
-def test_proxy_spawns_the_service_when_down(free_tcp_port, tmp_path):
-    """No service is running: the proxy must bring one up and then serve calls."""
+def test_connector_spawns_the_service_when_down(free_tcp_port, tmp_path):
+    """No service is running: the connector must bring one up and then serve calls."""
     import signal
 
     import anyio
@@ -102,16 +102,16 @@ def test_proxy_spawns_the_service_when_down(free_tcp_port, tmp_path):
         from mcp.client.session import ClientSession
         from mcp.client.stdio import stdio_client
 
-        async with stdio_client(proxy_params(host, port, data_dir)) as (read, write):
+        async with stdio_client(connector_params(host, port, data_dir)) as (read, write):
             async with ClientSession(read, write) as session:
                 await session.initialize()
                 await session.call_tool("create_project", {"name": "api"})
                 stored = await session.call_tool(
-                    "remember", {"content": "spawned by the proxy", "project": "api"}
+                    "remember", {"content": "spawned by the connector", "project": "api"}
                 )
                 assert not stored.is_error, _text(stored)
                 hits = await session.call_tool("search", {"query": "spawned", "scope": "all"})
-                assert "spawned by the proxy" in _text(hits)
+                assert "spawned by the connector" in _text(hits)
 
     try:
         anyio.run(flow)
@@ -124,7 +124,7 @@ def test_proxy_spawns_the_service_when_down(free_tcp_port, tmp_path):
                 pass
 
 
-def test_proxy_reconnects_after_the_service_is_killed(free_tcp_port, tmp_path):
+def test_connector_reconnects_after_the_service_is_killed(free_tcp_port, tmp_path):
     """Mid-session the service dies (the `keepclue reindex` scenario kills it). The next call
     must respawn it and succeed, instead of leaving the connector wedged on a dead stream."""
     import signal
@@ -158,7 +158,7 @@ def test_proxy_reconnects_after_the_service_is_killed(free_tcp_port, tmp_path):
         from mcp.client.session import ClientSession
         from mcp.client.stdio import stdio_client
 
-        async with stdio_client(proxy_params(host, port, data_dir)) as (read, write):
+        async with stdio_client(connector_params(host, port, data_dir)) as (read, write):
             async with ClientSession(read, write) as session:
                 await session.initialize()
                 # Registered before the kill; it must survive the respawn (persisted),
