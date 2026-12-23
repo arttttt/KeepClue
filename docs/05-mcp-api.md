@@ -165,7 +165,7 @@ call is still a text result with `isError: true`.
 | Command | Purpose |
 |---|---|
 | `keepclue version` | Read the installed distribution version |
-| `keepclue update [--clean]` | Install the latest release and optionally remove unused managed builds |
+| `keepclue update` | Install the latest release and remove the older ones nothing uses |
 | `keepclue stats` | Count memories by type and report pending vectors |
 | `keepclue reindex --dry-run` | Preview a rebuild of embeddings |
 | `keepclue reindex` | Rebuild vectors and stop the shared service so connectors can restart it |

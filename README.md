@@ -57,8 +57,8 @@ keepclue setup --dry-run
 keepclue setup
 ```
 
-Update with `keepclue update`. Use `keepclue update --clean` to remove unused managed
-builds. Both preserve memory, cached models and client settings.
+Update with `keepclue update`. It removes the older versions nothing uses any more, and
+keeps memory, cached models and client settings.
 
 See [installation and updates](docs/13-usage.md) for requirements, migration from
 a checkout and CLI examples. See the [MCP reference](docs/05-mcp-api.md) for tool

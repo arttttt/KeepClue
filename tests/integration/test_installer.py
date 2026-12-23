@@ -54,7 +54,7 @@ def test_bad_checksum_leaves_existing_installation_in_place(tmp_path, install_en
     archive = assets / f"mnemo-{platform_name}.tar.gz"
     archive.write_bytes(b"partial download")
     (assets / "SHA256SUMS").write_text(f"{'0' * 64}  {archive.name}\n")
-    result = subprocess.run(["sh", INSTALLER, "--clean"], env=install_env, capture_output=True)
+    result = subprocess.run(["sh", INSTALLER], env=install_env, capture_output=True)
     assert result.returncode != 0
     assert b"FAILED" in result.stderr
     assert current.readlink() == Path("versions/previous")
@@ -122,7 +122,7 @@ def test_install_and_update_release_without_project_or_system_python(tmp_path, i
     unmanaged.mkdir()
     with (old / "python/bin/python3.13").open("rb") as running:
         fcntl.flock(running, fcntl.LOCK_SH)
-        run("mnemo", "update", "--clean")
+        run("mnemo", "update")
         assert (root / "current").resolve() == active
         assert old.exists()
     # The unzipped CI artifact installs offline, even from a different directory.
@@ -193,7 +193,7 @@ def test_update_from_a_published_release(tmp_path, install_env, release):
     with StdioAgent(env, command=str(home / ".local/bin/mnemo-mcp"), cwd=tmp_path) as running:
         running.shake_hands()
         pid = ((new if renamed else legacy) / "run/service.pid").read_text()
-        run("mnemo", "update", "--clean")
+        run("mnemo", "update")
         assert running.request("tools/list")["result"]["tools"]
         # An agent that starts now gets the new connector, but still the old service.
         with StdioAgent(env, command=str(home / ".local/bin/keepclue-mcp")) as agent:
@@ -211,6 +211,10 @@ def test_update_from_a_published_release(tmp_path, install_env, release):
         time.sleep(0.1)
     assert run("mnemo", "version") == run("keepclue", "version") == os.environ["TEST_VERSION"]
     assert json.loads(run("keepclue", *query)) == before
+    versions = home / ".local/share/mnemo/versions"
+    assert (versions / release).exists()  # it was running during the update
+    run("keepclue", "update", "--clean")  # as people are used to writing it
+    assert [version.name for version in versions.iterdir()] == [os.environ["TEST_VERSION"]]
     if renamed:
         return
     assert legacy.is_symlink() and legacy.samefile(new)
