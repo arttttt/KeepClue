@@ -85,7 +85,8 @@ def test_install_and_update_release_without_project_or_system_python(tmp_path, i
     active = (root / "current").resolve()
     assert active.name == version
     runtime = active / "python/bin/python3.13"
-    run(runtime, "-I", "-c", "import llama_cpp, onnxruntime, sqlite_vec, keepclue.adapters.mcp.service")
+    run(runtime, "-I", "-c", "import huggingface_hub, llama_cpp, numpy, onnxruntime, sqlite_vec,"
+                             " tokenizers, keepclue.adapters.mcp.service")
     assert run("keepclue-mcp", "--version") == version
     for command in ("keepclue-mcp", "mnemo-mcp"):
         with StdioAgent(install_env, command=str(prefix / "bin" / command), cwd=tmp_path) as agent:

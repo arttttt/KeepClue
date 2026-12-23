@@ -14,7 +14,10 @@ pytest.importorskip("mcp")
 pytest.importorskip("uvicorn")
 pytest.importorskip("sqlite_vec")
 
+from keepclue.adapters.embedding.hash_embedder import HashEmbedder
+from tests.integration.conftest import SERVICE_CODE
 from tests.support.mcp_wire import service_env
+from tests.support.sqlite_store import opened_store
 from tests.support.stdio_agent import LATEST_HANDSHAKE, MODERN, StdioAgent, envelope
 
 _NOT_FOUND = -32601
@@ -50,27 +53,24 @@ def _project_names(agent: StdioAgent) -> set[str]:
     return {project["slug"] for project in answer["result"]["structuredContent"]["result"]}
 
 
-@pytest.mark.parametrize("asked, agreed", [
-    ("2024-11-05", "2024-11-05"),
-    ("2025-03-26", "2025-03-26"),
-    ("2025-06-18", "2025-06-18"),
-    (LATEST_HANDSHAKE, LATEST_HANDSHAKE),
-    ("1999-01-01", LATEST_HANDSHAKE),
-    (MODERN, LATEST_HANDSHAKE),  # that protocol has no handshake to agree on it with
-])
-def test_the_handshake_agrees_on_a_version_and_offers_only_tools(agent, asked, agreed):
-    result = agent.shake_hands(asked)
-    assert result["protocolVersion"] == agreed
-    assert result["capabilities"] == {"tools": {"listChanged": False}}
-    assert set(result) == {"protocolVersion", "capabilities", "serverInfo", "instructions"}
+def test_the_handshake_agrees_on_a_version_and_offers_only_tools(agent):
+    for asked, agreed in (
+        ("2024-11-05", "2024-11-05"),
+        ("2025-03-26", "2025-03-26"),
+        ("2025-06-18", "2025-06-18"),
+        (LATEST_HANDSHAKE, LATEST_HANDSHAKE),
+        ("1999-01-01", LATEST_HANDSHAKE),
+        (MODERN, LATEST_HANDSHAKE),  # that protocol has no handshake to agree on it with
+    ):
+        result = agent.shake_hands(asked)
+        assert result["protocolVersion"] == agreed, asked
+        assert result["capabilities"] == {"tools": {"listChanged": False}}
+        assert set(result) == {"protocolVersion", "capabilities", "serverInfo", "instructions"}
 
-
-@pytest.mark.parametrize("version", [MODERN, LATEST_HANDSHAKE])
-def test_the_handshake_ignores_the_version_of_the_other_protocol(agent, version):
-    """An agent that speaks both protocols may put the ``_meta`` of the one on the other."""
+    # An agent that speaks both protocols may put the ``_meta`` of the one on the other.
     answer = agent.request("initialize", {
         "protocolVersion": LATEST_HANDSHAKE, "capabilities": {},
-        "clientInfo": {"name": "test-agent", "version": "1"}, "_meta": envelope(version),
+        "clientInfo": {"name": "test-agent", "version": "1"}, "_meta": envelope(MODERN),
     })
     assert answer["result"]["protocolVersion"] == LATEST_HANDSHAKE
 
@@ -83,16 +83,16 @@ def test_requests_the_connector_answers_itself(agent):
         assert error == {"code": _NOT_FOUND, "message": "Method not found", "data": method}
 
 
-@pytest.mark.parametrize("method, params", [
-    ("initialize", None),
-    ("tools/call", None),
-    ("tools/call", {"name": "search", "arguments": []}),
-    ("tools/call", {"name": 7}),
-    ("tools/list", {"cursor": 7}),
-])
-def test_invalid_parameters_are_refused(agent, method, params):
+def test_invalid_parameters_are_refused(agent):
     agent.shake_hands()
-    assert agent.request(method, params)["error"] == _INVALID_PARAMS
+    for method, params in (
+        ("initialize", None),
+        ("tools/call", None),
+        ("tools/call", {"name": "search", "arguments": []}),
+        ("tools/call", {"name": 7}),
+        ("tools/list", {"cursor": 7}),
+    ):
+        assert agent.request(method, params)["error"] == _INVALID_PARAMS, (method, params)
 
 
 def test_a_call_may_leave_its_arguments_out(agent):
@@ -191,15 +191,39 @@ def test_closing_stdin_answers_calls_in_flight_and_ends_the_connector(agent, tmp
         assert agent.process.wait(timeout=5) == 0
 
 
+@pytest.mark.parametrize("service_code", [
+    "import mcp.server._streamable_http_modern as sdk; assert sdk._SSE_PING_INTERVAL == 15;"
+    f"sdk._SSE_PING_INTERVAL = 0.2; {SERVICE_CODE}"
+], ids=["0.2 s"])
 def test_a_call_that_takes_longer_than_fifteen_seconds_is_answered(agent, tmp_path):
-    """After 15 s without an answer the service switches to an event stream."""
+    """After 15 s without an answer the service switches to an event stream; here, sooner."""
     agent.shake_hands()
     with _store_locked(tmp_path):
         _create_project(agent, "patient", id=1)
-        time.sleep(16.5)
+        time.sleep(1.5)
     answer = agent.receive()
     assert answer["id"] == 1
     assert answer["result"]["structuredContent"]["slug"] == "patient"
+
+
+def test_the_memories_of_one_agent_share_a_session_of_their_own(service, tmp_path):
+    host, port = service
+    for contents in (("one", "two"), ("three",)):
+        with StdioAgent(service_env(host, port, tmp_path)) as agent:
+            agent.shake_hands()
+            if "one" in contents:
+                _create_project(agent, "api", id=1)
+                agent.receive()
+            for content in contents:
+                stored = agent.request("tools/call", {
+                    "name": "remember", "arguments": {"content": content, "project": "api"},
+                })
+                assert stored["result"]["structuredContent"]["status"] == "created"
+
+    with opened_store(tmp_path, HashEmbedder().dim) as (repo, _registry):
+        session = {memory.content: memory.session_id for memory in repo.list_all()}
+    assert session["one"] and session["three"]
+    assert session["one"] == session["two"] != session["three"]
 
 
 def test_connectors_that_start_together_share_one_service(free_tcp_port, tmp_path):

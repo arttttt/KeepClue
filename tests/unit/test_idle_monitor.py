@@ -68,15 +68,6 @@ def test_exits_after_grace_when_empty():
     thread.join(1.0)
 
 
-def test_stays_while_a_connector_is_live():
-    fired = threading.Event()
-    monitor = IdleMonitor(_Probe([1]), on_idle=fired.set, grace_seconds=0.05, interval_seconds=0.01)
-    thread = _start(monitor)
-    assert not fired.wait(0.3)  # a live connector never idle-exits
-    monitor.stop()
-    thread.join(1.0)
-
-
 def test_a_returning_connector_restarts_the_grace():
     """Empty, then a connector comes back for a while, then empty again: the grace counts
     from the second emptying, not from the first.

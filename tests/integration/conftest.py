@@ -33,8 +33,17 @@ def _wait_until_listening(proc, host: str, port: int, timeout: float = 20.0) -> 
     raise TimeoutError(f"service did not start on {host}:{port}")
 
 
+SERVICE_CODE = "from keepclue.adapters.mcp.service import main; main()"
+
+
 @pytest.fixture
-def service(tmp_path):
+def service_code() -> str:
+    """What the process of ``service`` runs; a test may put something before it."""
+    return SERVICE_CODE
+
+
+@pytest.fixture
+def service(tmp_path, service_code):
     """A running `keepclue-service` (offline: memory store + hash embedder).
 
     Yields ``(host, port)``.
@@ -44,7 +53,7 @@ def service(tmp_path):
     pytest.importorskip("sqlite_vec")
     host, port = "127.0.0.1", free_port()
     proc = subprocess.Popen(
-        [sys.executable, "-c", "from keepclue.adapters.mcp.service import main; main()"],
+        [sys.executable, "-c", service_code],
         env=service_env(host, port, tmp_path),
     )
     try:

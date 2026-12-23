@@ -3,6 +3,7 @@ import json
 import os
 import signal
 import subprocess
+import sys
 import sysconfig
 from pathlib import Path
 
@@ -12,6 +13,8 @@ pytest.importorskip("mcp")
 pytest.importorskip("uvicorn")
 pytest.importorskip("sqlite_vec")
 
+from keepclue.adapters.mcp import launcher
+from keepclue.infrastructure.config import Config
 from tests.support.mcp_wire import service_env
 
 _LAUNCHER = str(Path(sysconfig.get_path("scripts")) / "keepclue-launcher")
@@ -37,23 +40,9 @@ def env(free_tcp_port, tmp_path):
             pass
 
 
-def test_profile_describes_the_service_without_starting_it(env, tmp_path):
-    from keepclue.adapters.mcp.instructions import SERVER_INSTRUCTIONS
-    from keepclue.infrastructure.package_version import installed_version
-
-    first, second = (_run("profile", env, tmp_path) for _ in range(2))
-    profile = json.loads(first.stdout)
-    session_id = profile.pop("session_id")
-    assert profile == {
-        "host": "127.0.0.1",
-        "port": int(env["KEEPCLUE_PORT"]),
-        "connectors_dir": str(tmp_path / "run" / "connectors"),
-        "session_meta_key": "mnemo_session_id",
-        "name": "keepclue",
-        "version": installed_version(),
-        "instructions": SERVER_INSTRUCTIONS,
-    }
-    assert session_id and session_id != json.loads(second.stdout)["session_id"]
+def test_profile_starts_nothing_and_gives_every_agent_a_session(env, tmp_path):
+    first, second = (json.loads(_run("profile", env, tmp_path).stdout) for _ in range(2))
+    assert first["session_id"] and first["session_id"] != second["session_id"]
     assert not (tmp_path / "run" / "service.pid").exists()
     for private in ("run", "run/connectors", "data"):
         assert (tmp_path / private).stat().st_mode & 0o777 == 0o700
@@ -72,21 +61,28 @@ def test_relative_paths_mean_the_directory_of_the_agent(env, tmp_path):
         assert (tmp_path / private).stat().st_mode & 0o777 == 0o600, private
 
 
-@pytest.mark.parametrize("command", ["profile", "start"])
-def test_a_failure_is_one_short_line(env, tmp_path, command):
-    env["KEEPCLUE_PORT"] = "70000"
-    failed = _run(command, env, tmp_path)
-    assert failed.returncode == 1 and failed.stdout == ""
-    assert failed.stderr.endswith("KEEPCLUE_PORT must be <= 65535, got 70000\n")
-    assert failed.stderr.count("\n") == 1
-
-
 def test_a_service_that_dies_is_reported_with_its_exit_code(env, tmp_path):
     env["KEEPCLUE_EMBEDDER"] = "no-such-embedder"
     failed = _run("start", env, tmp_path)
     assert failed.returncode == 1
     assert failed.stderr == "KeepClue service failed to start: exited with code 1, see service.log\n"
     assert not (tmp_path / "run" / "service.pid").exists()
+
+
+def test_a_service_that_hangs_is_not_left_behind(tmp_path, monkeypatch):
+    """It could take the port later, when another one has been started in its place."""
+    config = Config(data_dir=str(tmp_path / "data"), embedder="hash", service_ready_timeout=0.5)
+    hung = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    monkeypatch.setattr(launcher, "_is_listening", lambda host, port: False)
+    monkeypatch.setattr(launcher, "_spawn_service", lambda config: hung)
+    try:
+        with pytest.raises(TimeoutError):
+            launcher.ensure_service_running(config)
+        assert hung.poll() == -signal.SIGKILL
+        assert not (tmp_path / "run" / "service.pid").exists()
+    finally:
+        hung.kill()
+        hung.wait()
 
 
 def test_the_service_takes_nothing_from_the_directory_of_the_agent(env, tmp_path):

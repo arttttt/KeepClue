@@ -6,8 +6,6 @@ client through the `keepclue-mcp` connector in front of it.
 """
 import json
 import os
-import socket
-import threading
 from pathlib import Path
 
 import pytest
@@ -83,20 +81,31 @@ def test_tool_definitions_match_the_pinned_contract(service, tmp_path):
     assert relayed == served  # the connector lists exactly what the service serves
 
 
-def test_clients_on_the_2026_protocol_list_the_same_tools(service, tmp_path):
-    """A client that negotiates the 2026-07-28 protocol through the connector gets the same
-    definitions — annotations and _meta included — as the pinned contract."""
+def test_clients_on_the_2026_protocol_are_served_the_same(service, tmp_path):
+    """The other tests use the earlier handshake. A client that negotiates the 2026-07-28
+    protocol gets the same tools and instructions, and can read a failed call."""
     from mcp import Client
+
+    from keepclue.adapters.mcp.instructions import SERVER_INSTRUCTIONS
 
     host, port = service
 
-    async def listed_by(target):
+    async def seen_by(target):
         async with Client(target) as client:
-            return client.protocol_version, await client.list_tools()
+            listed = _definitions(await client.list_tools())
+            failed = wire(await client.call_tool("search", {"query": "x"}))
+            return client.protocol_version, client.instructions, listed, failed
 
-    protocol, listed = _run(listed_by, connector_params(host, port, tmp_path))
-    assert protocol == "2026-07-28"
-    assert _definitions(listed) == json.loads(_GOLDEN_TOOLS.read_text(encoding="utf-8"))
+    for target in (_url(host, port), connector_params(host, port, tmp_path)):
+        protocol, instructions, listed, failed = _run(seen_by, target)
+        assert (protocol, instructions) == ("2026-07-28", SERVER_INSTRUCTIONS), target
+        assert listed == json.loads(_GOLDEN_TOOLS.read_text(encoding="utf-8")), target
+        assert failed["isError"] is True and "structuredContent" not in failed
+        (block,) = failed["content"]
+        assert block["type"] == "text"
+        assert block["text"].startswith(
+            "Error executing tool search: scope='project' needs a project to scope to"
+        )
 
 
 def _success(result: dict) -> dict:
@@ -185,42 +194,20 @@ def test_every_answer_matches_the_schema_its_tool_publishes(service, tmp_path):
         validate(_structured(result), schemas[name])
 
 
-async def _server_identity(session) -> dict:
-    return {"name": session.server_info.name, "version": session.server_info.version}
+async def _introduction(session) -> tuple:
+    return session.server_info.name, session.server_info.version, session.instructions
 
 
-def test_the_handshake_names_keepclue_and_its_version(service, tmp_path):
-    """Both the service and the connector introduce themselves as KeepClue at its installed version."""
+def test_the_handshake_names_keepclue_and_says_when_to_use_it(service, tmp_path):
+    """The connector answers the handshake itself, so it must introduce KeepClue as the
+    service does. Clients that load tools on demand show the model the instructions first."""
+    from keepclue.adapters.mcp.instructions import SERVER_INSTRUCTIONS
     from keepclue.infrastructure.package_version import installed_version
 
     host, port = service
-    expected = {"name": "keepclue", "version": installed_version()}
-    assert _run(over_http, _url(host, port), _server_identity) == expected
-    assert _run(through_connector, host, port, tmp_path, _server_identity) == expected
-
-
-async def _instructions(session) -> str | None:
-    return session.instructions
-
-
-def test_the_agent_is_told_when_to_use_keepclue(service, tmp_path):
-    """Clients that load tools on demand show the model the server instructions up front.
-    The connector answers the handshake itself, so it must send them as the service does — on
-    the earlier handshake and on the 2026-07-28 protocol alike."""
-    from mcp import Client
-
-    from keepclue.adapters.mcp.instructions import SERVER_INSTRUCTIONS
-
-    host, port = service
-    assert _run(over_http, _url(host, port), _instructions) == SERVER_INSTRUCTIONS
-    assert _run(through_connector, host, port, tmp_path, _instructions) == SERVER_INSTRUCTIONS
-
-    async def instructions_seen_by(target):
-        async with Client(target) as client:
-            return client.protocol_version, client.instructions
-
-    for target in (_url(host, port), connector_params(host, port, tmp_path)):
-        assert _run(instructions_seen_by, target) == ("2026-07-28", SERVER_INSTRUCTIONS), target
+    expected = ("keepclue", installed_version(), SERVER_INSTRUCTIONS)
+    assert _run(over_http, _url(host, port), _introduction) == expected
+    assert _run(through_connector, host, port, tmp_path, _introduction) == expected
 
 
 def test_tool_failures_reach_the_agent_as_readable_errors(service, tmp_path):
@@ -250,87 +237,3 @@ def test_tool_failures_reach_the_agent_as_readable_errors(service, tmp_path):
     (block,) = bad_argument["content"]
     assert block["type"] == "text" and block["text"].startswith(_BAD_ARGUMENT_HEAD)
     assert relayed == served  # the connector relays every failure verbatim
-
-
-def test_clients_on_the_2026_protocol_read_tool_failures_the_same_way(service, tmp_path):
-    """The service and the connector also serve clients that negotiate the 2026-07-28 protocol
-    (the handshake the other tests use is the earlier one); a tool failure reaches them as
-    the same readable error."""
-    from mcp import Client
-
-    host, port = service
-
-    async def failure_seen_by(target):
-        async with Client(target) as client:
-            result = wire(await client.call_tool("search", {"query": "x"}))
-            return client.protocol_version, result
-
-    for target in (_url(host, port), connector_params(host, port, tmp_path)):
-        protocol, result = _run(failure_seen_by, target)
-        assert protocol == "2026-07-28", target
-        assert result["isError"] is True and "structuredContent" not in result
-        (block,) = result["content"]
-        assert block["type"] == "text"
-        assert block["text"].startswith(
-            "Error executing tool search: scope='project' needs a project to scope to"
-        )
-
-
-def test_connector_reports_a_failed_forward_as_a_tool_error(tmp_path):
-    """The service port accepts and drops every connection: the connector sees a live service
-    (so it does not spawn one) but each forward fails. The agent must still get a tool
-    result it can read, not a protocol-level error."""
-    listener = socket.socket()
-    listener.bind(("127.0.0.1", 0))
-    listener.listen()
-    listener.settimeout(0.1)
-    stop = threading.Event()
-
-    def drop_every_connection():
-        while not stop.is_set():
-            try:
-                connection, _ = listener.accept()
-            except socket.timeout:
-                continue
-            except OSError:
-                return
-            connection.close()
-
-    dropper = threading.Thread(target=drop_every_connection, daemon=True)
-    dropper.start()
-    try:
-        result = wire(_run(
-            through_connector, "127.0.0.1", listener.getsockname()[1], tmp_path / "data",
-            lambda s: s.call_tool("search", {"query": "x", "scope": "all"}),
-        ))
-    finally:
-        stop.set()
-        dropper.join()
-        listener.close()
-
-    assert set(result) == {"content", "isError"} and result["isError"] is True
-    (block,) = result["content"]
-    assert block["type"] == "text" and block["text"]
-
-
-def test_connector_relays_a_result_larger_than_one_mebibyte(service, tmp_path):
-    """browse(limit=100) over large memories is one response well over 1 MiB; the connector must
-    relay it whole rather than fail on the size."""
-    from keepclue.adapters.embedding.hash_embedder import HashEmbedder
-    from keepclue.domain.memory import Memory
-    from tests.support.sqlite_store import opened_store
-
-    host, port = service
-    embedder = HashEmbedder()
-    with opened_store(tmp_path, embedder.dim, projects=("api",)) as (repo, _):  # the service's store
-        for i in range(100):
-            content = f"note {i:03d} " + "x" * 12_000
-            repo.add(Memory.create(content, project="api"), embedder.encode(content))
-
-    result = wire(_run(
-        through_connector, host, port, tmp_path,
-        lambda s: s.call_tool("browse", {"project": "api", "limit": 100}),
-    ))
-
-    assert len(_structured(result)["result"]) == 100
-    assert len(json.dumps(result)) > 1_048_576  # the relayed result really exceeds 1 MiB

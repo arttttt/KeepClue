@@ -96,7 +96,7 @@ jobs:
         shell: bash # runs with -o pipefail, so pytest's exit status survives the tee
         env:
           COLUMNS: "250" # keep pytest's one-line failure summaries from being cut short
-          TESTS: ${{ endsWith(matrix.target, 'arm64') && 'tests/integration/test_connector_failures.py tests/integration/test_idle_exit.py tests/integration/test_launcher.py tests/integration/test_service_control.py' || '' }}
+          TESTS: ${{ endsWith(matrix.target, 'arm64') && 'tests/integration/test_connector_failures.py tests/integration/test_idle_exit.py tests/integration/test_launcher_cli.py tests/integration/test_service_control.py' || '' }}
         run: |
           # shellcheck disable=SC2086 # a list of files, or nothing for the whole suite
           uv run --locked --extra dev pytest $TESTS 2>&1 | tee pytest.log

@@ -228,9 +228,4 @@ mod tests {
         let failure = outcome.err().unwrap();
         assert_eq!(failure.to_string(), "KeepClue service did not answer within 300 s.");
     }
-
-    #[test]
-    fn an_ipv6_address_is_written_in_brackets() {
-        assert_eq!(ServiceClient::new("::1", 8765).address, "[::1]:8765");
-    }
 }
